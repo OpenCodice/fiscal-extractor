@@ -119,6 +119,9 @@ def _ley(nombre, sigla, archivo, **kw):
     return _yuc(nombre, sigla, "leyes", archivo, **kw)
 
 
+_PIE_DEROGADO_LSP = "*Derogado por el Decreto No. 516 publicado en el D.O. el 31 de mayo de 2004"
+
+
 LEYES = [
     _cod("Código Civil del Estado de Yucatán", "CC Yuc", "ca9da342d9e6c5faf13d9e39e9ec6591"),
     # Pie de página de la nota del asterisco ('Los que … y *'), en varias páginas.
@@ -140,7 +143,11 @@ LEYES = [
     _ley("Ley de lo Contencioso Administrativo del Estado de Yucatán", "LCA Yuc",
          "d43b55276abeebf37c1019df77f62312"),
     _ley("Ley de Educación del Estado de Yucatán", "LE Yuc", "7314a13cd808930fc4745f90ea39e404"),
-    _ley("Ley de Seguridad Pública del Estado de Yucatán", "LSP Yuc", "ley_46"),
+    # Los artículos 61 a 74 ('SE DEROGA *') llevan su nota en el pie de las
+    # págs. 29 y 30, en un renglón propio; en la pág. 30 cae entre dos
+    # fracciones del artículo 76, que sigue en la página siguiente.
+    _ley("Ley de Seguridad Pública del Estado de Yucatán", "LSP Yuc", "ley_46",
+         titulos_encabezado=(_PIE_DEROGADO_LSP,)),
 ]
 
 _INDICE_TRANSITORIOS = ("El índice del PDF termina con el rótulo «TRANSITORIOS» y el extractor "
