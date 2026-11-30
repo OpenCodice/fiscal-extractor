@@ -39,7 +39,18 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.PARRAFO_SOLO_CON_ESPACIO,
                           # Una lista numerada a varias columnas sin bordes (los
                           # municipios): cada renglón del PDF, su propio párrafo.
-                          Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS)
+                          Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS,
+                          # Epígrafes: en el renglón del rótulo de unos artículos
+                          # adicionados ('Artículo 371 Bis. Órgano de control
+                          # interno') o envuelto en minúscula ('…por falta' /
+                          # 'administrativa no grave'); con comas junto a un
+                          # artículo derogado en un renglón ('Artículo 146. Se
+                          # deroga.'), o partido en un nombre propio
+                          # ('…o el Ministerio' / 'Público').
+                          Rasgo.EPIGRAFE_EN_ROTULO_SUELTO,
+                          Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA,
+                          Rasgo.EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO,
+                          Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA)
 
 MEDIO = "Diario Oficial del Gobierno del Estado de Yucatán"
 _BASE = "https://www.congresoyucatan.gob.mx/legislacion/"

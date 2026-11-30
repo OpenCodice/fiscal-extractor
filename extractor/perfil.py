@@ -77,6 +77,11 @@ class Rasgo(Enum):
     FRACCION_TRAS_CONJUNCION_CON_COMA = "fraccion-tras-conjuncion-con-coma"
     PARRAFO_SOLO_CON_ESPACIO = "parrafo-solo-con-espacio"
     RENGLON_DE_LISTA_EN_COLUMNAS = "renglon-de-lista-en-columnas"
+    # --- epígrafes (Yucatán) -------------------------------------------------
+    EPIGRAFE_EN_ROTULO_SUELTO = "epigrafe-en-rotulo-suelto"
+    EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA = "epigrafe-en-rotulo-envuelto-en-minuscula"
+    EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO = "epigrafe-con-comas-junto-a-derogado"
+    EPIGRAFE_PARTIDO_EN_MAYUSCULA = "epigrafe-partido-en-mayuscula"
 
 
 @dataclass(frozen=True)

@@ -97,12 +97,13 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 # separado ('ARTÍCULO 29 BIS. - ') o antes del punto ('Artículo 137-.'), la
 # letra sin guion ('Artículo 132G.'), el numeral tras punto o pegado al ordinal
 # ('Artículo 176-Bis. 3.', 'Artículo 176-Ter2.'), los ordinales latinos más
-# allá de Quinquies y sus erratas ('323 Sextus', '135 Quitus', '356 CUARTER').
+# allá de Quinquies y sus erratas ('323 Sextus', '135 Quitus', '356 CUARTER',
+# '152 Quinques').
 # Es otra regex para no cambiar la lectura de las leyes federales. El paréntesis
 # que sigue al rótulo ('Artículo 58 (Derogado)') es del texto.
 ORDINALES_ESTATAL = (ORDINALES + "|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
-                     "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Octodecies")
+                     "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Octodecies|Quinques")
 ARTICULO_ESTATAL_RE = re.compile(
     r"^[\"“]?(?:Art[íi]culo|ART[IÍ]CULO|\(SIC\)(?=\s+\d+\s+[A-ZÁÉÍÓÚÑ]+\s*\.-)|Art(?=\.\s*\d+(?:\s+[A-Za-z]+)?\.(?:\s|$)|\.\s*\d+\s+\((?:DEROGAD|Derogad)|\.\s*\d+\.-\s?\(\s?(?:DEROGAD|Derogad))|(?:Art[íi]culos|ART[IÍ]CULOS)(?=\s+\d+\s*[oº°]?\.-?\s))\.?\s+(\d{1,3}(?:,\d{3})+|\d+)\s*(?:/[oº°]|[oº°])?\.?"  # "Artículo"/"ARTÍCULO" + número ('2/o' de la Ley Orgánica del Ejército)
 
@@ -1517,18 +1518,29 @@ _EPIGRAFE_ACABA_EN_PARTICULA_RE = re.compile(
 
 def _rotulo_con_comas_antes_de_articulo(s: str, anterior: str, lineas: list[str], i: int,
                                         ART: re.Pattern, estatal: bool,
-                                        es_nota=None, tras_particula: bool = False) -> bool:
+                                        es_nota=None, tras_particula: bool = False,
+                                        junto_a_derogado: bool = False,
+                                        partido_en_mayuscula: bool = False) -> bool:
     """Estatal: un epígrafe con comas ('Universalidad, laicidad y gratuidad en la
     educación pública') pegado al rótulo del artículo que encabeza. Solo si cierra
     una oración del artículo anterior, no acaba en puntuación y el renglón
     siguiente es ya el rótulo de artículo."""
     if not estatal or len(s) > 140:
         return False
-    if es_nota and es_nota(anterior):
+
+    def es_nota_aqui(ln: str) -> bool:
+        # Yucatán (`Rasgo.EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO`): el artículo
+        # derogado en un renglón ('Artículo 146. Se deroga.') no es una nota que
+        # se salte: es el artículo que el epígrafe cierra o encabeza.
+        if junto_a_derogado and ART.match(ln) and ln.endswith("."):
+            return False
+        return bool(es_nota and es_nota(ln))
+
+    if es_nota_aqui(anterior):
         # '(REFORMADO SU ACÁPITE, …)' entre el artículo y su epígrafe: el fin de
         # oración es el del último renglón que no es nota.
         anterior = next((ln.strip() for ln in reversed(lineas[:i])
-                         if ln.strip() and not es_nota(ln.strip())), "")
+                         if ln.strip() and not es_nota_aqui(ln.strip())), "")
     if not anterior.endswith("."):
         return False
     if re.match(r"(?:el|la|los|las|lo|un|una|en|no|si|cuando|para|por|con|sin|se|que|y|o|a|al|su|sus)\b",
@@ -1537,9 +1549,17 @@ def _rotulo_con_comas_antes_de_articulo(s: str, anterior: str, lineas: list[str]
     # Las notas de reforma entre el epígrafe y el rótulo ('(REFORMADO ACÁPITE, …)')
     # no cuentan.
     resto = [ln.strip() for ln in lineas[i + 1:]
-             if ln.strip() and not (es_nota and es_nota(ln.strip()))]
+             if ln.strip() and not es_nota_aqui(ln.strip())]
     sig = resto[0] if resto else ""
     if ART.match(sig):
+        return True
+    # Yucatán (`Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA`): el epígrafe envuelve en un
+    # nombre propio ('Cuentas exigidas por el juez, curador, la Procuraduría, el
+    # Sistema o el Ministerio' / 'Público') con el rótulo justo debajo.
+    if (partido_en_mayuscula and sig[:1].isupper() and len(sig) <= 30
+            and len(sig.split()) <= 3 and not re.search(r"[.;:,()]", sig)
+            and not ART.match(sig) and not _es_encabezado(sig)
+            and len(resto) > 1 and ART.match(resto[1])):
         return True
     # Yucatán (`Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA`): el primer renglón acaba
     # en una palabra que no cierra un nombre y el segundo abre con mayúscula
@@ -1779,8 +1799,37 @@ _EPIGRAFE_MARGINAL_MAX = 100
 _EPIGRAFE_ENVUELTO_DESDE = 72        # largo de renglón desde el que el rótulo envuelve
 
 
+def _siguiente_con_texto(lineas: list[str], k: int) -> str:
+    return next((x.strip() for x in lineas[k + 1:] if x.strip()), "")
+
+
+def _epigrafe_suelto(resto: str, i: int, lineas: list[str], ART: re.Pattern,
+                     notas: re.Pattern | None) -> bool:
+    """¿El rótulo del renglón `i` lleva un epígrafe corto ('Órgano de control
+    interno') y el texto del artículo empieza en el renglón siguiente?"""
+    if (len(resto) > 60 or len(resto.split()) > 8 or re.search(r"[.,;:()\"“”]", resto)
+            or re.search(r"derog", resto, re.IGNORECASE) or _ORACION_RE.search(resto)):
+        return False
+    sig = _siguiente_con_texto(lineas, i)
+    return bool(sig[:1].isupper() and not ART.match(sig) and not _es_encabezado(sig)
+                and not (notas is not None and notas.match(sig)) and not _es_nota_de_bloque(sig))
+
+
+def _envuelto_en_minuscula(sig: str, k: int, lineas: list[str], ART: re.Pattern,
+                           notas: re.Pattern | None) -> bool:
+    """¿`sig` (renglón `k`) es la segunda parte, en minúscula, de un epígrafe
+    envuelto, con el texto del artículo debajo?"""
+    if not (sig[:1].islower() and len(sig) <= 50 and len(sig.split()) <= 6
+            and not re.search(r"[.,;:()]", sig)):
+        return False
+    tras = _siguiente_con_texto(lineas, k)
+    return bool(tras[:1].isupper() and not ART.match(tras) and not _es_encabezado(tras)
+                and not (notas is not None and notas.match(tras)))
+
+
 def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
-                          notas: re.Pattern | None) -> tuple[list[str], dict[int, str]]:
+                          notas: re.Pattern | None, *, sueltos: bool = False,
+                          envuelto_en_minuscula: bool = False) -> tuple[list[str], dict[int, str]]:
     """Ley estatal cuyo PDF pone en el renglón del rótulo el epígrafe marginal
     del artículo ('Artículo 1. Sujetos obligados', y el texto en el renglón
     siguiente; el epígrafe puede envolver a un segundo renglón). Solo si casi
@@ -1816,14 +1865,24 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
     rotulos = [i for i, c in enumerate(todos) if c]
     marginales = [i for i in rotulos if todos[i][1] and len(lineas[i].strip()) < _EPIGRAFE_ENVUELTO_DESDE
                   and sigue_mayuscula(i) and not texto_en_mayusculas(i)]
+    elegidos: set[int] | None = None
     if len(rotulos) < 10 or len(marginales) < 0.6 * len(rotulos):
-        return lineas, {}
+        if not sueltos:
+            return lineas, {}
+        # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_SUELTO`): en una ley sin epígrafes,
+        # unos artículos adicionados los traen en el renglón del rótulo
+        # ('Artículo 371 Bis. Órgano de control interno', y el texto debajo). Solo
+        # un rótulo corto y sin puntuación, sin verbo ni 'deroga', con un renglón
+        # en mayúscula debajo que no es otro rótulo, encabezado ni nota.
+        elegidos = {i for i in marginales if _epigrafe_suelto(todos[i][1], i, lineas, ART, notas)}
+        if not elegidos:
+            return lineas, {}
     salida: list[str] = []
     epigrafes: dict[int, str] = {}
     i = 0
     while i < len(lineas):
         c = todos[i]
-        if not (c and c[1]) or texto_en_mayusculas(i):
+        if not (c and c[1]) or texto_en_mayusculas(i) or (elegidos is not None and i not in elegidos):
             salida.append(lineas[i])
             i += 1
             continue
@@ -1840,6 +1899,12 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
                 and not re.search(r"[,:;]", sig) and not ART.match(sig)
                 and not re.match(r"(?:[IVXLCDM]+|[a-zñ]|\d+)[.)]\s", sig)
                 and not (notas is not None and notas.match(sig))):
+            epi, j = f"{resto} {sig}", k + 1
+        elif (envuelto_en_minuscula and elegidos is None and _envuelto_en_minuscula(sig, k, lineas, ART, notas)):
+            # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA`): el
+            # epígrafe envuelve antes del margen y sigue en minúscula ('Artículo
+            # 82. Elementos para abstenerse de imponer sanciones por falta' /
+            # 'administrativa no grave'), con el texto debajo en mayúscula.
             epi, j = f"{resto} {sig}", k + 1
         elif not (sig[:1].isupper() or sig[:1] == "("):
             # Sin segundo renglón de epígrafe y con texto que sigue en minúscula:
@@ -1917,7 +1982,9 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
     lineas = texto.splitlines()
     marginales: dict[int, str] = {}
     if lee(Rasgo.EPIGRAFE_MARGINAL):
-        lineas, marginales = _epigrafes_marginales(lineas, ART, notas)
+        lineas, marginales = _epigrafes_marginales(
+            lineas, ART, notas, sueltos=lee(Rasgo.EPIGRAFE_EN_ROTULO_SUELTO),
+            envuelto_en_minuscula=lee(Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA))
     ultima = _ultima_aparicion(lineas, ART) if huecos else {}
 
     def nombre_suelto(s: str, continuacion: bool = False) -> bool:
@@ -2342,13 +2409,17 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                          # Epígrafe envuelto que cierra su primer renglón con coma.
                          or (usa_epigrafes() and _rotulo_con_comas_antes_de_articulo(
                              stripped, anterior, lineas, i, ART, lee(Rasgo.EPIGRAFE_CON_COMAS), es_nota_bloque,
-                             tras_particula=lee(Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA))))
+                             tras_particula=lee(Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA),
+                             junto_a_derogado=lee(Rasgo.EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO),
+                             partido_en_mayuscula=lee(Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA))))
                     # 'Derogado' tras la última fracción es texto del artículo.
                     and not (lee(Rasgo.DEROGADO_FINAL_ES_TEXTO) and MARCA_DEROGADO_RE.fullmatch(stripped))
                     and (epigrafe_max is None or es_rotulo_corto(stripped, epigrafe_max)
                          or (usa_epigrafes() and _rotulo_con_comas_antes_de_articulo(
                              stripped, anterior, lineas, i, ART, lee(Rasgo.EPIGRAFE_CON_COMAS), es_nota_bloque,
-                             tras_particula=lee(Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA))))
+                             tras_particula=lee(Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA),
+                             junto_a_derogado=lee(Rasgo.EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO),
+                             partido_en_mayuscula=lee(Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA))))
                     and (anterior.endswith((".", ";", ":")) or es_nota_bloque(anterior)
                          # Yucatán: '…después de verificada la partición.”' (la
                          # comilla de cierre de la fuente) también cierra la oración.
