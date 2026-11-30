@@ -36,7 +36,10 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA,
                           # Entre párrafos va el espacio de un párrafo: sin él, un
                           # renglón corto que cierra la oración sigue en el siguiente.
-                          Rasgo.PARRAFO_SOLO_CON_ESPACIO)
+                          Rasgo.PARRAFO_SOLO_CON_ESPACIO,
+                          # Una lista numerada a varias columnas sin bordes (los
+                          # municipios): cada renglón del PDF, su propio párrafo.
+                          Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS)
 
 MEDIO = "Diario Oficial del Gobierno del Estado de Yucatán"
 _BASE = "https://www.congresoyucatan.gob.mx/legislacion/"

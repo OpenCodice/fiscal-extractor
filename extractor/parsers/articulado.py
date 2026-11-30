@@ -840,6 +840,13 @@ _FIN_DE_FRACCION_RE = re.compile(r";(?:\s+[yoeu])?$")
 _INCISO_MAYUSCULA_RE = re.compile(r"^[A-Z]\)\s+\S")
 _FIN_DE_FRACCION_CON_COMA_RE = re.compile(r";\s+[yoeu],$")
 _FRACCION_GUION_RE = re.compile(r"^[IVXL]{1,6}\.-\s*[A-ZÁÉÍÓÚÑ]")
+# Renglón de una lista numerada a varias columnas ('1.- Abalá 28.- Dzilam de
+# 54.- Muxupip 81.- Tekom'): al menos tres entradas 'N.- Nombre' en el renglón.
+_ENTRADA_DE_LISTA_RE = re.compile(r"(?:^|\s)\d{1,3}\.-\s+[A-ZÁÉÍÓÚÑ]")
+
+
+def _renglon_de_lista_en_columnas(texto: str) -> bool:
+    return len(_ENTRADA_DE_LISTA_RE.findall(texto)) >= 3
 _ABRE_ESTRUCTURA_RE = re.compile(
     r"(?i:art[íi]culo|transitorios?|cap[íi]tulo|t[íi]tulo|secci[óo]n|libro|nota)\b")
 _FRACCION_ENTRE_CORCHETES_RE = re.compile(r"^\[[IVXL]{1,6}\.-?\s*[A-ZÁÉÍÓÚÑ]")
@@ -1050,6 +1057,15 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         if (lee(Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA)
                 and _FIN_DE_FRACCION_CON_COMA_RE.search(ra["texto"])
                 and _FRACCION_GUION_RE.match(rb["texto"])):
+            return True
+        # Yucatán (`Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS`): la lista de municipios
+        # va en cuatro columnas sin bordes; cada renglón del PDF ('9.- Cansahcab
+        # 34.- Hocabá 62.- Sacalum 87.- Tetiz' / '10.- Cantamayec 35.- …') es su
+        # propio párrafo, también el que sigue el nombre partido de una entrada
+        # ('Pueblo 46.- Mama 74.- Tahmek 99.- Uayma').
+        if (lee(Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS) and pa == pb
+                and _renglon_de_lista_en_columnas(ra["texto"])
+                and _renglon_de_lista_en_columnas(rb["texto"])):
             return True
         if pb == pa + 1:
             # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre

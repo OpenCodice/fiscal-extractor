@@ -76,6 +76,7 @@ class Rasgo(Enum):
     FRACCION_ENTRE_CORCHETES = "fraccion-entre-corchetes"
     FRACCION_TRAS_CONJUNCION_CON_COMA = "fraccion-tras-conjuncion-con-coma"
     PARRAFO_SOLO_CON_ESPACIO = "parrafo-solo-con-espacio"
+    RENGLON_DE_LISTA_EN_COLUMNAS = "renglon-de-lista-en-columnas"
 
 
 @dataclass(frozen=True)
