@@ -25,7 +25,18 @@ from ..perfil import ESTATAL_BASE, Rasgo
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEADO_DE_LA_LEY,
                           Rasgo.EPIGRAFE_TRAS_COMILLA_DE_CIERRE,
                           Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA,
-                          Rasgo.NOTA_SIN_FECHA_NO_ES_NOTA)
+                          Rasgo.NOTA_SIN_FECHA_NO_ES_NOTA,
+                          # El número de página de tres cifras sale en dos trozos
+                          # ('10 0'); el párrafo que abre una página lleva sangría;
+                          # la fracción invalidada va entre corchetes ('[VI.- …') y
+                          # una fracción cierra a veces con '; o,'.
+                          Rasgo.NUMERO_DE_PAGINA_PARTIDO,
+                          Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA,
+                          Rasgo.FRACCION_ENTRE_CORCHETES,
+                          Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA,
+                          # Entre párrafos va el espacio de un párrafo: sin él, un
+                          # renglón corto que cierra la oración sigue en el siguiente.
+                          Rasgo.PARRAFO_SOLO_CON_ESPACIO)
 
 MEDIO = "Diario Oficial del Gobierno del Estado de Yucatán"
 _BASE = "https://www.congresoyucatan.gob.mx/legislacion/"
@@ -63,7 +74,10 @@ def _ley(nombre, sigla, archivo, **kw):
 
 LEYES = [
     _cod("Código Civil del Estado de Yucatán", "CC Yuc", "ca9da342d9e6c5faf13d9e39e9ec6591"),
-    _cod("Código Penal del Estado de Yucatán", "CP Yuc", "8203bd322be5e97fcb3a51358afe2e8a"),
+    # Pie de página de la nota del asterisco ('Los que … y *'), en varias páginas.
+    _cod("Código Penal del Estado de Yucatán", "CP Yuc", "8203bd322be5e97fcb3a51358afe2e8a",
+         titulos_encabezado=("* De conformidad en el Decreto 708 publicado en el Diario "
+                             "Oficial de fecha 1 de octubre de 2006",)),
     _cod("Código de Familia para el Estado de Yucatán", "CF Yuc", "d474fca229d7858e2f1156c9c626a090"),
     _cod("Código Fiscal del Estado de Yucatán", "CFis Yuc", "5c6e68c9b7bea85e9384441c5a6e73ac"),
     _ley("Ley de Gobierno de los Municipios del Estado de Yucatán", "LGM Yuc",

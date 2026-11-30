@@ -70,6 +70,12 @@ class Rasgo(Enum):
     # --- dónde empieza la ley -----------------------------------------------
     PREAMBULO_ANTES_DEL_ARTICULO_1 = "preambulo-antes-del-articulo-1"
     INTERLINEADO_DE_LA_LEY = "interlineado-de-la-ley"
+    # --- limpieza de página y cortes de párrafo (Yucatán) ------------------
+    NUMERO_DE_PAGINA_PARTIDO = "numero-de-pagina-partido"
+    SANGRIA_TRAS_SALTO_DE_PAGINA = "sangria-tras-salto-de-pagina"
+    FRACCION_ENTRE_CORCHETES = "fraccion-entre-corchetes"
+    FRACCION_TRAS_CONJUNCION_CON_COMA = "fraccion-tras-conjuncion-con-coma"
+    PARRAFO_SOLO_CON_ESPACIO = "parrafo-solo-con-espacio"
 
 
 @dataclass(frozen=True)

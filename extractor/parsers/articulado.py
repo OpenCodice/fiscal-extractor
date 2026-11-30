@@ -489,17 +489,33 @@ def _titulo_corrido(paginas: list[str]) -> tuple[str, ...]:
     return (comun,)
 
 
-def _sin_numero_de_pagina(paginas: list[str]) -> list[str]:
+_NUMERO_PARTIDO_RE = re.compile(r"\d{1,3} \d{1,3}")
+
+
+def _sin_numero_de_pagina(paginas: list[str], partido: bool = False) -> list[str]:
     """Quita el número de página suelto ('92') al pie o al encabezado de cada
     página, si el PDF lo pone en la mayoría de ellas (varios estatales; la
     Cámara usa 'N de M'). Solo se quita el renglón que coincide con el número
     de esa página, con el mismo desfase que en las demás: un '10' en una tabla
-    no lo es."""
+    no lo es.
+
+    Con `partido` (Yucatán, `Rasgo.NUMERO_DE_PAGINA_PARTIDO`), el número de tres
+    cifras que el PDF escribe en dos trozos ('10 0', '20 1') cuenta igual: si
+    no, en el Código Civil (449 páginas) los números de una o dos cifras no
+    llegan a la mitad de las páginas y no se quita ninguno ('15' queda como
+    párrafo del artículo 3)."""
+    def numero(s: str) -> int | None:
+        if re.fullmatch(r"\d{1,4}", s):
+            return int(s)
+        if partido and _NUMERO_PARTIDO_RE.fullmatch(s):
+            return int(s.replace(" ", ""))
+        return None
+
     def extremos(t: str) -> list[tuple[int, int]]:
         lineas = t.split("\n")
         llenas = [k for k, ln in enumerate(lineas) if ln.strip()]
-        return [(k, int(lineas[k].strip())) for k in {llenas[0], llenas[-1]}
-                if re.fullmatch(r"\d{1,4}", lineas[k].strip())] if llenas else []
+        return [(k, n) for k in {llenas[0], llenas[-1]}
+                if (n := numero(lineas[k].strip())) is not None] if llenas else []
     desfases = Counter(n - i for i, t in enumerate(paginas) for _, n in extremos(t))
     if not desfases:
         return paginas
@@ -563,7 +579,8 @@ def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) 
     fuera = doc.titulos_encabezado + _titulo_corrido(paginas)
     perfil = perfil_de(doc)
     if doc.medio:
-        paginas = _sin_numero_de_pagina(_sin_membrete_repetido(paginas))
+        paginas = _sin_numero_de_pagina(_sin_membrete_repetido(paginas),
+                                        partido=perfil.lee(Rasgo.NUMERO_DE_PAGINA_PARTIDO))
     # Las leyes estatales no traen el encabezado de la Cámara, y en ellas un
     # renglón que empieza con 'Secretaría General' es texto ('…el apoyo de la /
     # Secretaría General y sus Coordinaciones'). Algunos de sus PDF escriben
@@ -821,6 +838,11 @@ _ACABA_EN_CONJUNCION_RE = re.compile(r"\b[ou]$")
 _FRACCION_ROMANA_RE = re.compile(r"^[IVX]{1,5}\.\s+[A-ZÁÉÍÓÚÑ]")
 _FIN_DE_FRACCION_RE = re.compile(r";(?:\s+[yoeu])?$")
 _INCISO_MAYUSCULA_RE = re.compile(r"^[A-Z]\)\s+\S")
+_FIN_DE_FRACCION_CON_COMA_RE = re.compile(r";\s+[yoeu],$")
+_FRACCION_GUION_RE = re.compile(r"^[IVXL]{1,6}\.-\s*[A-ZÁÉÍÓÚÑ]")
+_ABRE_ESTRUCTURA_RE = re.compile(
+    r"(?i:art[íi]culo|transitorios?|cap[íi]tulo|t[íi]tulo|secci[óo]n|libro|nota)\b")
+_FRACCION_ENTRE_CORCHETES_RE = re.compile(r"^\[[IVXL]{1,6}\.-?\s*[A-ZÁÉÍÓÚÑ]")
 _ABRE_PARRAFO_RE = re.compile(r"^(?:[^a-záéíóúüñ]|[a-zñ]{1,4}[.)]\s)")   # o un inciso: 'd. ', 'ii) '
 
 
@@ -908,7 +930,8 @@ def _interlineado(paginas: list[list[dict]]) -> float | None:
 
 
 def cortes_geometricos(paginas: list[list[dict]], texto: str,
-                       paso: float | None = None) -> dict[tuple[str, str], bool]:
+                       paso: float | None = None,
+                       perfil: Perfil | None = None) -> dict[tuple[str, str], bool]:
     """(renglón, renglón siguiente) del texto limpio → True si el PDF abre ahí
     un párrafo, False si el primero sigue en el segundo. Solo los pares que la
     geometría decide; un par que aparece dos veces con decisiones distintas se
@@ -918,6 +941,7 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
     paso = paso or _interlineado(paginas)
     if not paso:
         return {}
+    lee = perfil.lee if perfil is not None else (lambda _rasgo: False)
     crudos = [(n, k, r) for n, p in enumerate(paginas) for k, r in enumerate(p)]
     claves = [_clave_renglon(r["texto"]) for _, _, r in crudos]
     lineas = [ln.strip() for ln in texto.split("\n")]
@@ -994,6 +1018,18 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                 return True
             if salto <= 0 or salto > _INTERLINEADO_NORMAL * paso:
                 return None
+            # Yucatán (`Rasgo.PARRAFO_SOLO_CON_ESPACIO`): un párrafo nuevo deja
+            # el espacio de un párrafo antes; sin él, el renglón que acaba antes
+            # del margen con una oración cerrada ('…de acuerdo a la Ley General
+            # de Salud.' / 'En el último supuesto…') sigue en el siguiente, que
+            # empieza en el mismo margen y no es fracción, inciso ni rótulo.
+            if (lee(Rasgo.PARRAFO_SOLO_CON_ESPACIO)
+                    and ra.get("x0") is not None and rb.get("x0") is not None
+                    and abs(rb["x0"] - ra["x0"]) < 2
+                    and re.search(r"[a-záéíóúüñ)]\.$", ra["texto"])
+                    and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]+\s+[a-záéíóúüñ]", rb["texto"])
+                    and not _ABRE_ESTRUCTURA_RE.match(rb["texto"])):
+                return False
         elif pb != pa + 1:
             return None
         # Rótulo con su epígrafe de una oración ('Artículo 53. De las sanciones por
@@ -1008,6 +1044,31 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # la numeral es corta y 'no cabe' solo en apariencia; es otra fracción.
         if _FIN_DE_FRACCION_RE.search(ra["texto"]) and _FRACCION_ROMANA_RE.match(rb["texto"]):
             return True
+        # Yucatán (`Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA`): la fracción cierra
+        # también con '; o,' ('…del artículo 81 de esta ley; o,' / 'II.- Declare
+        # que…'), y la numeral siguiente 'no cabe' solo en apariencia.
+        if (lee(Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA)
+                and _FIN_DE_FRACCION_CON_COMA_RE.search(ra["texto"])
+                and _FRACCION_GUION_RE.match(rb["texto"])):
+            return True
+        if pb == pa + 1:
+            # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre
+            # la página lleva sangría ('…días-multa.' / '      Esta sanción se
+            # incrementará…'); un renglón que sigue al de la página anterior
+            # empieza en el margen izquierdo.
+            if (lee(Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA)
+                    and ra.get("x0") is not None and rb.get("x0") is not None
+                    and rb["x0"] - ra["x0"] >= _SANGRIA_PARRAFO
+                    and re.search(r"[.:]$", ra["texto"])
+                    and re.match(r"[A-ZÁÉÍÓÚÑ¿¡]", rb["texto"])):
+                return True
+            # Yucatán (`Rasgo.FRACCION_ENTRE_CORCHETES`): la fracción invalidada va
+            # entre corchetes ('[VI.- No haber sido sancionado…') y abre su
+            # párrafo aunque lo anterior (la nota de la invalidez, '…108/2020')
+            # no cierre con punto.
+            if (lee(Rasgo.FRACCION_ENTRE_CORCHETES)
+                    and _FRACCION_ENTRE_CORCHETES_RE.match(rb["texto"])):
+                return True
         sin_sitio = _sin_sitio(ra, rb)
         if sin_sitio is None:
             return None
@@ -1051,7 +1112,7 @@ def texto_y_cortes(pdf_path: str, doc: Documento) -> tuple[str, dict[tuple[str, 
     perfil = perfil_de(doc)
     if perfil.lee(Rasgo.INTERLINEADO_DE_LA_LEY):
         paso = _interlineado_de_la_ley(paginas, geometria, texto, perfil)
-    return texto, cortes_geometricos(geometria, texto, paso)
+    return texto, cortes_geometricos(geometria, texto, paso, perfil)
 
 
 def _interlineado_de_la_ley(paginas: list[str], geometria: list[list[dict]], texto: str,
