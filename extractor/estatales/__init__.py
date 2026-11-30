@@ -103,6 +103,19 @@ def perfil_de_estado(estado: str) -> Perfil:
     return ESTATAL_BASE
 
 
+def perfil_de_ley(clave: str) -> Perfil:
+    """El perfil de lectura de la ley `clave` ('yucatan/ley-de-salud'): el de
+    su estado o, si el módulo del estado le da uno propio en `PERFIL_POR_LEY`
+    (clave sin el estado → perfil), ese. Para una ley cuya fuente no sigue una
+    convención del resto de su estado."""
+    estado, _, ley_ = clave.partition("/")
+    for e, mod in _modulos():
+        if e == estado:
+            propio = getattr(mod, "PERFIL_POR_LEY", {}).get(ley_)
+            return propio if propio is not None else getattr(mod, "PERFIL", ESTATAL_BASE)
+    return ESTATAL_BASE
+
+
 def documentos(estados: list[str] | None = None) -> list[Documento]:
     """Las leyes declaradas (de `estados`, o de todos)."""
     return [d for e, mod in _modulos() if not estados or e in estados

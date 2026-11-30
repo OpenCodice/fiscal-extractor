@@ -11,6 +11,7 @@ notas de reforma van en un renglón propio, después de lo que anotan:
 'Párrafo reformado D.O. 03-01-2024', 'Artículo adicionado D.O. 07-06-2022'.
 """
 import re
+from dataclasses import replace
 
 from . import ley
 from ..perfil import ESTATAL_BASE, Rasgo
@@ -73,6 +74,16 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.EPIGRAFE_EN_ROTULO_LARGO,
                           Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO,
                           pre_texto=(_texto_pegado_al_epigrafe,))
+
+# La Ley de Asentamientos Humanos no deja siempre el espacio de un párrafo entre
+# dos párrafos: el renglón corto que cierra la oración ('…a través de la' /
+# 'coordinación metropolitana.') y el que sigue a interlineado normal ('Las
+# dependencias y entidades…') son párrafos distintos, como dice el resto del
+# texto (págs. 88, 103, 114, 115).
+PERFIL_POR_LEY = {
+    "ley-de-asentamientos-humanos-ordenamiento-territorial-y-desarrollo-urbano":
+        replace(PERFIL, rasgos=PERFIL.rasgos - {Rasgo.PARRAFO_SOLO_CON_ESPACIO}),
+}
 
 MEDIO = "Diario Oficial del Gobierno del Estado de Yucatán"
 _BASE = "https://www.congresoyucatan.gob.mx/legislacion/"

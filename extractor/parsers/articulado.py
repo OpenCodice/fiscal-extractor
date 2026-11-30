@@ -567,11 +567,12 @@ def _sin_membrete_repetido(paginas: list[str]) -> list[str]:
 
 
 def perfil_de(doc: Documento) -> Perfil:
-    """El perfil con que se lee `doc`: el de su estado, o el de las leyes federales."""
+    """El perfil con que se lee `doc`: el de su estado (o el propio de la ley, si
+    su estado le da uno), o el de las leyes federales."""
     if not doc.medio:
         return FEDERAL
-    from ..estatales import perfil_de_estado
-    return perfil_de_estado(doc.clave.split("/")[0])
+    from ..estatales import perfil_de_ley
+    return perfil_de_ley(doc.clave)
 
 
 def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) -> str:
@@ -1065,8 +1066,11 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # cierra con ', y' ('…procedimiento de responsabilidad administrativa, y' /
         # 'IV. Que la persona interesada…'; '…en términos de la Ley de la materia, y'
         # / 'k) Las demás análogas…'): la numeral siguiente abre la última.
+        # También con guion ('…con el organismo de que se trate, y' / 'IV.- Las
+        # personas sentenciadas…').
         if (lee(Rasgo.FRACCION_TRAS_COMA_Y) and _FIN_CON_COMA_Y_RE.search(ra["texto"])
-                and _FRACCION_O_INCISO_RE.match(rb["texto"])):
+                and (_FRACCION_O_INCISO_RE.match(rb["texto"])
+                     or _FRACCION_GUION_RE.match(rb["texto"]))):
             return True
         # Yucatán (`Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS`): la lista de municipios
         # va en cuatro columnas sin bordes; cada renglón del PDF ('9.- Cansahcab
