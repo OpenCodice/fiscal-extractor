@@ -841,6 +841,8 @@ _FIN_DE_FRACCION_RE = re.compile(r";(?:\s+[yoeu])?$")
 _INCISO_MAYUSCULA_RE = re.compile(r"^[A-Z]\)\s+\S")
 _FIN_DE_FRACCION_CON_COMA_RE = re.compile(r";\s+[yoeu],$")
 _FRACCION_GUION_RE = re.compile(r"^[IVXL]{1,6}\.-\s*[A-ZÁÉÍÓÚÑ]")
+_FIN_CON_COMA_Y_RE = re.compile(r"[a-záéíóúüñ)],\s+y$")
+_FRACCION_O_INCISO_RE = re.compile(r"^(?:[IVXL]{1,6}\.|[a-zñ]\))\s+[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]")
 # Renglón de una lista numerada a varias columnas ('1.- Abalá 28.- Dzilam de
 # 54.- Muxupip 81.- Tekom'): al menos tres entradas 'N.- Nombre' en el renglón.
 _ENTRADA_DE_LISTA_RE = re.compile(r"(?:^|\s)\d{1,3}\.-\s+[A-ZÁÉÍÓÚÑ]")
@@ -1058,6 +1060,13 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         if (lee(Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA)
                 and _FIN_DE_FRACCION_CON_COMA_RE.search(ra["texto"])
                 and _FRACCION_GUION_RE.match(rb["texto"])):
+            return True
+        # Yucatán (`Rasgo.FRACCION_TRAS_COMA_Y`): la penúltima fracción o inciso
+        # cierra con ', y' ('…procedimiento de responsabilidad administrativa, y' /
+        # 'IV. Que la persona interesada…'; '…en términos de la Ley de la materia, y'
+        # / 'k) Las demás análogas…'): la numeral siguiente abre la última.
+        if (lee(Rasgo.FRACCION_TRAS_COMA_Y) and _FIN_CON_COMA_Y_RE.search(ra["texto"])
+                and _FRACCION_O_INCISO_RE.match(rb["texto"])):
             return True
         # Yucatán (`Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS`): la lista de municipios
         # va en cuatro columnas sin bordes; cada renglón del PDF ('9.- Cansahcab
@@ -1797,6 +1806,7 @@ def _notas_antes(lineas: list[str], notas_previas: re.Pattern | None) -> list[st
 
 _EPIGRAFE_MARGINAL_MAX = 100
 _EPIGRAFE_ENVUELTO_DESDE = 72        # largo de renglón desde el que el rótulo envuelve
+_EPIGRAFE_LARGO_DESDE = 66           # Yucatán: el rótulo de un epígrafe largo, en negritas
 
 
 def _siguiente_con_texto(lineas: list[str], k: int) -> str:
@@ -1815,6 +1825,18 @@ def _epigrafe_suelto(resto: str, i: int, lineas: list[str], ART: re.Pattern,
                 and not (notas is not None and notas.match(sig)) and not _es_nota_de_bloque(sig))
 
 
+def _epigrafe_con_punto(resto: str, i: int, lineas: list[str], ART: re.Pattern,
+                        notas: re.Pattern | None) -> bool:
+    """¿El rótulo del renglón `i` lleva un epígrafe corto que cierra con punto
+    (sin otra puntuación, verbo ni 'deroga') y el texto empieza debajo?"""
+    if not (resto[:1].isupper() and resto.endswith(".") and len(resto) <= _EPIGRAFE_MARGINAL_MAX
+            and len(lineas[i].strip()) < _EPIGRAFE_ENVUELTO_DESDE + 10
+            and not re.search(r"[.,;:()\"“”]", resto[:-1])
+            and not re.search(r"derog", resto, re.IGNORECASE) and not _ORACION_RE.search(resto)):
+        return False
+    return _cuerpo_tras_epigrafe(_siguiente_con_texto(lineas, i), ART, notas)
+
+
 def _envuelto_en_minuscula(sig: str, k: int, lineas: list[str], ART: re.Pattern,
                            notas: re.Pattern | None) -> bool:
     """¿`sig` (renglón `k`) es la segunda parte, en minúscula, de un epígrafe
@@ -1827,9 +1849,44 @@ def _envuelto_en_minuscula(sig: str, k: int, lineas: list[str], ART: re.Pattern,
                 and not (notas is not None and notas.match(tras)))
 
 
+def _cuerpo_tras_epigrafe(tras: str, ART: re.Pattern, notas: re.Pattern | None) -> bool:
+    """¿`tras` puede ser el primer renglón del texto de un artículo, debajo de
+    su epígrafe? (En mayúscula y no otro rótulo, encabezado ni nota.)"""
+    return bool(tras[:1].isupper() and not ART.match(tras) and not _es_encabezado(tras)
+                and not (notas is not None and notas.match(tras)) and not _es_nota_de_bloque(tras))
+
+
+def _epigrafe_largo(resto: str, k: int, lineas: list[str], ART: re.Pattern,
+                    notas: re.Pattern | None) -> tuple[str, int] | None:
+    """Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_LARGO`): el epígrafe del rótulo llega
+    al margen y sigue en uno o dos renglones en minúscula, con comas o no
+    ('Artículo 32. Causas justificadas para no presentar la declaración
+    patrimonial, de' / 'intereses y de la constancia de presentación de
+    declaración fiscal de manera' / 'oportuna'), con el texto debajo en
+    mayúscula. Devuelve el epígrafe y el índice del renglón que sigue."""
+    partes, j = [resto], k
+    for n in range(2):
+        while j < len(lineas) and not lineas[j].strip():
+            j += 1
+        sig = lineas[j].strip() if j < len(lineas) else ""
+        if not (sig[:1].islower() and len(sig) <= 90 and not re.search(r"[.;:()\"“”]", sig)
+                and not re.match(r"[a-zñ][.)]\s", sig)):
+            return None
+        partes.append(sig)
+        j += 1
+        if _cuerpo_tras_epigrafe(_siguiente_con_texto(lineas, j - 1), ART, notas):
+            epi = " ".join(partes)
+            return (epi, j) if len(epi) <= 200 else None
+        # Un segundo renglón de epígrafe solo si el primero también llega al margen.
+        if len(sig) < 60:
+            return None
+    return None
+
+
 def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
                           notas: re.Pattern | None, *, sueltos: bool = False,
-                          envuelto_en_minuscula: bool = False) -> tuple[list[str], dict[int, str]]:
+                          envuelto_en_minuscula: bool = False, largo: bool = False,
+                          con_punto: bool = False) -> tuple[list[str], dict[int, str]]:
     """Ley estatal cuyo PDF pone en el renglón del rótulo el epígrafe marginal
     del artículo ('Artículo 1. Sujetos obligados', y el texto en el renglón
     siguiente; el epígrafe puede envolver a un segundo renglón). Solo si casi
@@ -1882,6 +1939,19 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
     i = 0
     while i < len(lineas):
         c = todos[i]
+        if (con_punto and elegidos is None and c and not c[1]
+                and _epigrafe_con_punto(lineas[i].strip()[c[0].end():].strip(), i, lineas, ART, notas)):
+            # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO`): el epígrafe del
+            # rótulo cierra con punto ('Artículo 30. Altas y bajas del registro
+            # de servidores públicos obligados.') y el texto sigue debajo.
+            c = (c[0], lineas[i].strip()[c[0].end():].strip())
+        solo_largo = False
+        if largo and elegidos is None and c and not c[1]:
+            crudo = lineas[i].strip()[c[0].end():].strip()
+            # El primer renglón de un epígrafe largo puede cerrar con coma
+            # ('Artículo 149. Valor probatorio de documentales privadas, testimoniales,').
+            if crudo[:1].isupper() and crudo.endswith(",") and len(crudo) <= _EPIGRAFE_MARGINAL_MAX:
+                c, solo_largo = (c[0], crudo), True
         if not (c and c[1]) or texto_en_mayusculas(i) or (elegidos is not None and i not in elegidos):
             salida.append(lineas[i])
             i += 1
@@ -1893,9 +1963,20 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
         while k < len(lineas) and not lineas[k].strip():
             k += 1
         sig = lineas[k].strip() if k < len(lineas) else ""
+        r = None
+        if (largo and elegidos is None and len(ln) >= _EPIGRAFE_LARGO_DESDE):
+            r = _epigrafe_largo(resto, k, lineas, ART, notas)
+        if solo_largo and not r:
+            salida.append(lineas[i])
+            i += 1
+            continue
+        if r and (solo_largo or len(ln) < _EPIGRAFE_ENVUELTO_DESDE
+                  or not (sig and len(sig) <= 50 and not re.search(r"[,:;]", sig))):
+            # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_LARGO`): ver `_epigrafe_largo`.
+            epi, j = r
         # El epígrafe envuelve a un segundo renglón corto y sin puntuación
         # interior (el rótulo llega casi al margen).
-        if (len(ln) >= _EPIGRAFE_ENVUELTO_DESDE and sig and len(sig) <= 50
+        elif (len(ln) >= _EPIGRAFE_ENVUELTO_DESDE and sig and len(sig) <= 50
                 and not re.search(r"[,:;]", sig) and not ART.match(sig)
                 and not re.match(r"(?:[IVXLCDM]+|[a-zñ]|\d+)[.)]\s", sig)
                 and not (notas is not None and notas.match(sig))):
@@ -1984,7 +2065,8 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
     if lee(Rasgo.EPIGRAFE_MARGINAL):
         lineas, marginales = _epigrafes_marginales(
             lineas, ART, notas, sueltos=lee(Rasgo.EPIGRAFE_EN_ROTULO_SUELTO),
-            envuelto_en_minuscula=lee(Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA))
+            envuelto_en_minuscula=lee(Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA),
+            largo=lee(Rasgo.EPIGRAFE_EN_ROTULO_LARGO), con_punto=lee(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO))
     ultima = _ultima_aparicion(lineas, ART) if huecos else {}
 
     def nombre_suelto(s: str, continuacion: bool = False) -> bool:

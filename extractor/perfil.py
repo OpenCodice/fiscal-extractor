@@ -82,6 +82,9 @@ class Rasgo(Enum):
     EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA = "epigrafe-en-rotulo-envuelto-en-minuscula"
     EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO = "epigrafe-con-comas-junto-a-derogado"
     EPIGRAFE_PARTIDO_EN_MAYUSCULA = "epigrafe-partido-en-mayuscula"
+    EPIGRAFE_EN_ROTULO_LARGO = "epigrafe-en-rotulo-largo"
+    EPIGRAFE_EN_ROTULO_CON_PUNTO = "epigrafe-en-rotulo-con-punto"
+    FRACCION_TRAS_COMA_Y = "fraccion-tras-coma-y"
 
 
 @dataclass(frozen=True)

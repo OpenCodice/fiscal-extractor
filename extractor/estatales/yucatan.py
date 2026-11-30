@@ -22,6 +22,19 @@ from ..perfil import ESTATAL_BASE, Rasgo
 # llevan fecha, y un epígrafe puede seguir a una oración que cierra con comilla
 # ('…la partición.”'), o partirse tras una partícula ('…erigido como' /
 # 'Tribunal Constitucional').
+# El texto del artículo pegado al epígrafe del rótulo, sin espacio ('Artículo 19.
+# Participación social en generación de políticas públicasEl Comité' /
+# 'Coordinador del Estado promoverá…'): la palabra pegada pasa al renglón del
+# texto, que sigue en el siguiente.
+_PEGADO_AL_EPIGRAFE_RE = re.compile(
+    r"(?m)^((?:Art[íi]culo|ARTÍCULO)\s+\d+[^\n]{20,}?[a-záéíóúñ])"
+    r"((?:El|La|Los|Las|Lo|En|Cuando|Para|Toda|Todo)\s[^\n]*)\n(?=[^\n])")
+
+
+def _texto_pegado_al_epigrafe(texto: str) -> str:
+    return _PEGADO_AL_EPIGRAFE_RE.sub(r"\1\n\2 ", texto)
+
+
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEADO_DE_LA_LEY,
                           Rasgo.EPIGRAFE_TRAS_COMILLA_DE_CIERRE,
                           Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA,
@@ -34,6 +47,8 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA,
                           Rasgo.FRACCION_ENTRE_CORCHETES,
                           Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA,
+                          # La penúltima fracción o inciso cierra con ', y'.
+                          Rasgo.FRACCION_TRAS_COMA_Y,
                           # Entre párrafos va el espacio de un párrafo: sin él, un
                           # renglón corto que cierra la oración sigue en el siguiente.
                           Rasgo.PARRAFO_SOLO_CON_ESPACIO,
@@ -50,7 +65,14 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.EPIGRAFE_EN_ROTULO_SUELTO,
                           Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA,
                           Rasgo.EPIGRAFE_CON_COMAS_JUNTO_A_DEROGADO,
-                          Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA)
+                          Rasgo.EPIGRAFE_PARTIDO_EN_MAYUSCULA,
+                          # El epígrafe del rótulo que llega al margen y sigue en
+                          # uno o dos renglones en minúscula, con comas ('…la
+                          # declaración patrimonial, de' / 'intereses y de la
+                          # constancia…'), o que cierra con punto.
+                          Rasgo.EPIGRAFE_EN_ROTULO_LARGO,
+                          Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO,
+                          pre_texto=(_texto_pegado_al_epigrafe,))
 
 MEDIO = "Diario Oficial del Gobierno del Estado de Yucatán"
 _BASE = "https://www.congresoyucatan.gob.mx/legislacion/"
