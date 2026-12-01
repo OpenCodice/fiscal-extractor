@@ -85,6 +85,9 @@ class Rasgo(Enum):
     EPIGRAFE_EN_ROTULO_LARGO = "epigrafe-en-rotulo-largo"
     EPIGRAFE_EN_ROTULO_CON_PUNTO = "epigrafe-en-rotulo-con-punto"
     FRACCION_TRAS_COMA_Y = "fraccion-tras-coma-y"
+    # El artículo con letra cuyo número no tiene artículo propio ('Artículo
+    # 28-A.-' tras el 27, sin un 'Artículo 28.-' en la ley): abre el número.
+    LETRA_SIN_SU_BASE = "letra-sin-su-base"
 
 
 @dataclass(frozen=True)

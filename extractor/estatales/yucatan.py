@@ -36,6 +36,21 @@ def _texto_pegado_al_epigrafe(texto: str) -> str:
     return _PEGADO_AL_EPIGRAFE_RE.sub(r"\1\n\2 ", texto)
 
 
+# El rótulo de los artículos con letra lleva a veces espacios en torno al guion,
+# un guion largo o un espacio antes del '.-' ('Artículo 7- I.-', 'Artículo 28 - A
+# .-', 'Artículo 253 – B.-', 'Artículo 275 – I .-'), y en alguno falta el espacio
+# tras 'Artículo' ('Artículo152. Determinación…'): se escriben como los demás
+# ('Artículo 7-I.-', 'Artículo 152.').
+_LETRA_SEPARADA_RE = re.compile(
+    r"(?m)^(Art[íi]culo\s+\d+)(?:\s+[-–]\s*|[-–]\s+|\s*–\s*)([A-ZÑ])\s*\.-")
+_NUMERO_PEGADO_RE = re.compile(r"(?m)^(Art[íi]culo)(\d+\.\s+[A-ZÁÉÍÓÚÑ])")
+
+
+def _rotulo_con_letra_separada(texto: str) -> str:
+    texto = _LETRA_SEPARADA_RE.sub(r"\1-\2.-", texto)
+    return _NUMERO_PEGADO_RE.sub(r"\1 \2", texto)
+
+
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEADO_DE_LA_LEY,
                           Rasgo.EPIGRAFE_TRAS_COMILLA_DE_CIERRE,
                           Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA,
@@ -73,7 +88,10 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           # constancia…'), o que cierra con punto.
                           Rasgo.EPIGRAFE_EN_ROTULO_LARGO,
                           Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO,
-                          pre_texto=(_texto_pegado_al_epigrafe,))
+                          # La Ley de Salud tiene un 'Artículo 28-A.-' sin un 28.
+                          Rasgo.LETRA_SIN_SU_BASE,
+                          pre_texto=(_texto_pegado_al_epigrafe,
+                                     _rotulo_con_letra_separada))
 
 # La Ley de Asentamientos Humanos no deja siempre el espacio de un párrafo entre
 # dos párrafos: el renglón corto que cierra la oración ('…a través de la' /

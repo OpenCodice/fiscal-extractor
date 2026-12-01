@@ -2651,6 +2651,18 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                             and int(m2.group(1).replace(",", "")) == numero
                             for ln in lineas[i + 1:i + 120])):
                 es_variante = True
+            # 'Artículo 28-A.-' tras el 27 sin que la ley tenga un 'Artículo 28.-':
+            # el número empieza en su variante con letra.
+            letra_abre = (lee(Rasgo.LETRA_SIN_SU_BASE) and not es_siguiente and not es_variante
+                          and letra and not guion_num and not ordinal and numero == esperado
+                          and stripped[am.end(2):am.end()].strip().startswith(".-")
+                          and not any((m2 := ART.match(ln.strip())) and not m2.group(2)
+                                      and not m2.group(3) and not m2.group(4)
+                                      and int(m2.group(1).replace(",", "")) == numero
+                                      and ".-" in ln.strip()[m2.end(1):m2.end()]
+                                      for ln in lineas[i + 1:]))
+            if letra_abre:
+                es_variante = True
             # Una cita al inicio de renglón ("Artículo 46 Bis 3 de la presente
             # Ley") repite una clave ya abierta: no es un artículo nuevo.
             clave = (numero, letra, guion_num, ordinal, ord_num, sub_letra)
@@ -2700,7 +2712,7 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                     actual.cuerpo = (line[:am.end()].rstrip() + "\n\n" + "\n\n".join(previas)
                                      + "\n\n" + line[am.end():] + "\n")
                     actual.n_previas = len(previas)
-                if es_siguiente:
+                if es_siguiente or letra_abre:
                     esperado = numero + 1
                 continue
 
