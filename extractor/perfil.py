@@ -88,6 +88,11 @@ class Rasgo(Enum):
     # El artículo con letra cuyo número no tiene artículo propio ('Artículo
     # 28-A.-' tras el 27, sin un 'Artículo 28.-' en la ley): abre el número.
     LETRA_SIN_SU_BASE = "letra-sin-su-base"
+    # El nombre del capítulo que envuelve a un segundo renglón en minúscula con
+    # punto ('De las sesiones … mediante el uso de las' / 'tecnologías de la
+    # información y la comunicación.') con su nota ('Capítulo adicionado D.O.
+    # 22-07-2020') entre el nombre y el artículo.
+    NOMBRE_ENVUELTO_ANTES_DE_NOTA = "nombre-envuelto-antes-de-nota"
 
 
 @dataclass(frozen=True)

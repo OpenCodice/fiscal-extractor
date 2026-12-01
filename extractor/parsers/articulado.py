@@ -1822,7 +1822,11 @@ def _epigrafe_suelto(resto: str, i: int, lineas: list[str], ART: re.Pattern,
     """¿El rótulo del renglón `i` lleva un epígrafe corto ('Órgano de control
     interno') y el texto del artículo empieza en el renglón siguiente?"""
     if (len(resto) > 60 or len(resto.split()) > 8 or re.search(r"[.,;:()\"“”]", resto)
-            or re.search(r"derog", resto, re.IGNORECASE) or _ORACION_RE.search(resto)):
+            or re.search(r"derog", resto, re.IGNORECASE) or _ORACION_RE.search(resto)
+            # Un renglón que acaba en partícula ('La información relacionada con
+            # la implementación del' / 'Parlamento Abierto se deberá…') es el
+            # primer renglón del texto, no un epígrafe.
+            or _EPIGRAFE_ACABA_EN_PARTICULA_RE.search(resto)):
         return False
     sig = _siguiente_con_texto(lineas, i)
     return bool(sig[:1].isupper() and not ART.match(sig) and not _es_encabezado(sig)
@@ -2398,7 +2402,10 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                     and stripped.endswith(".") and not stripped.endswith("..")
                     and len(stripped) <= 100 and not es_nota_bloque(stripped)
                     and not ART.match(stripped) and not re.search(r"[.;:]\s", stripped)
-                    and siguiente_abre(i)):
+                    and (siguiente_abre(i)
+                         # Yucatán (`Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA`): la nota
+                         # del capítulo va entre el nombre y el artículo.
+                         or (lee(Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA) and nota_y_articulo(i)))):
                 pendiente = (nivel, encabezado, [*partes, stripped])
                 continue
             # Estatal: 'Capítulo IV' / 'De la financiación y del fomento.' — el

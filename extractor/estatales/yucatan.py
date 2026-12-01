@@ -90,6 +90,9 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO,
                           # La Ley de Salud tiene un 'Artículo 28-A.-' sin un 28.
                           Rasgo.LETRA_SIN_SU_BASE,
+                          # El nombre del capítulo envuelto en minúscula, con su
+                          # nota debajo ('Capítulo adicionado D.O. …').
+                          Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
                           pre_texto=(_texto_pegado_al_epigrafe,
                                      _rotulo_con_letra_separada))
 
