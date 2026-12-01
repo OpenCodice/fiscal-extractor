@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.danielcardeenas.workers.dev/")
+EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.constitucion.app/")
 
 
 def main() -> None:

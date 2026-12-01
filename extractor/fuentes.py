@@ -47,7 +47,7 @@ _ANCLA = re.compile(r"""<a\s[^>]*?href=["']([^"']+)["'][^>]*>(.*?)</a>""",
 
 # Worker de Cloudflare en México (constitucion-extractor/egress-mx/) para los
 # sitios estatales que rechazan IP de fuera del país (`via: "mx"` en el registro).
-EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.danielcardeenas.workers.dev/")
+EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.constitucion.app/")
 
 
 def _peticion(url: str, via: str | None = None) -> urllib.request.Request:
