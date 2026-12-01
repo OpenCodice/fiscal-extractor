@@ -93,6 +93,10 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           # El nombre del capítulo envuelto en minúscula, con su
                           # nota debajo ('Capítulo adicionado D.O. …').
                           Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
+                          # El epígrafe suelto que cierra con punto, con su nota
+                          # debajo ('Carrera Judicial.' / 'Epígrafe reformado DO
+                          # 28-08-2025'), en la Ley Orgánica del Poder Judicial.
+                          Rasgo.EPIGRAFE_CON_PUNTO_ANTES_DE_SU_NOTA,
                           pre_texto=(_texto_pegado_al_epigrafe,
                                      _rotulo_con_letra_separada))
 
@@ -141,6 +145,16 @@ def _ley(nombre, sigla, archivo, **kw):
 
 
 _PIE_DEROGADO_LSP = "*Derogado por el Decreto No. 516 publicado en el D.O. el 31 de mayo de 2004"
+_PIES_DECRETO_789_LS = (
+    "* Todos los artículos fueron derogados de acuerdo al Decreto 789 publicado en el Diario "
+    "Oficial del Estado de fecha 9-Jul-207",
+    "* De conformidad con lo dispuesto en el Decreto No. 789 publicado en el Diario Oficial "
+    "de fecha 9 de julio de 2007",
+    "* Todos los artículos se derogan de conformidad en el Decreto No. 789 publicado en el "
+    "Diario Oficial de fecha 9 de julio de 2007",
+    "* Todos los artículos se derogan de conformidad en el Decreto No. 789 publicado en el "
+    "Diario Oficial del Estado de fecha 9-Jul-2007",
+)
 
 
 LEYES = [
@@ -180,7 +194,11 @@ FUERA = [
      _INDICE_TRANSITORIOS),
     (_ley("Ley de Asentamientos Humanos, Ordenamiento Territorial y Desarrollo Urbano del Estado de Yucatán",
           "LAHOTDU Yuc", "62e8f5b3cd953719619c0cdb71e7b094"), _INDICE_TRANSITORIOS),
-    (_ley("Ley de Salud del Estado de Yucatán", "LS Yuc", "5f535c442f714fdd95623393b00a52f6"),
+    # Los artículos derogados por el Decreto 789 ('Artículo 26.- Se Deroga. *')
+    # llevan la nota del asterisco en el pie de su página (págs. 23, 26, 54, 78 y
+    # 117), en un renglón propio sobre el número de página.
+    (_ley("Ley de Salud del Estado de Yucatán", "LS Yuc", "5f535c442f714fdd95623393b00a52f6",
+          titulos_encabezado=_PIES_DECRETO_789_LS),
      _INDICE_TRANSITORIOS),
     (_ley("Ley de los Trabajadores al Servicio del Estado y Municipios de Yucatán", "LTSEM Yuc",
           "e5ab497f87b8dad56532e95c7f5cf769",

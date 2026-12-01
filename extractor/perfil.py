@@ -84,6 +84,10 @@ class Rasgo(Enum):
     EPIGRAFE_PARTIDO_EN_MAYUSCULA = "epigrafe-partido-en-mayuscula"
     EPIGRAFE_EN_ROTULO_LARGO = "epigrafe-en-rotulo-largo"
     EPIGRAFE_EN_ROTULO_CON_PUNTO = "epigrafe-en-rotulo-con-punto"
+    # El epígrafe suelto que cierra con punto ('Carrera Judicial.') con su nota
+    # de epígrafe debajo ('Epígrafe reformado DO 28-08-2025') y el artículo
+    # después: es el epígrafe de ese artículo, no un párrafo del anterior.
+    EPIGRAFE_CON_PUNTO_ANTES_DE_SU_NOTA = "epigrafe-con-punto-antes-de-su-nota"
     FRACCION_TRAS_COMA_Y = "fraccion-tras-coma-y"
     # El artículo con letra cuyo número no tiene artículo propio ('Artículo
     # 28-A.-' tras el 27, sin un 'Artículo 28.-' en la ley): abre el número.

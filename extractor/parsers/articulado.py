@@ -1525,6 +1525,23 @@ def _articulo_justo_despues(lineas: list[str], i: int, abre_articulo) -> bool:
     return j is not None and abre_articulo(lineas[j].strip(), j)
 
 
+_NOTA_DE_EPIGRAFE_RE = re.compile(r"Ep[íi]grafe\s+(?:reformad|adicionad)o\b")
+
+
+def _epigrafe_con_punto_y_su_nota(s: str, i: int, lineas: list[str], es_nota) -> bool:
+    """Estatal (Yucatán): ¿`s` es un rótulo corto que cierra con un solo punto
+    ('Carrera Judicial.') y el renglón siguiente es la nota de su epígrafe
+    ('Epígrafe reformado DO 28-08-2025')?"""
+    if not (s.endswith(".") and not s.endswith("..") and len(s) <= 60
+            and "," not in s and s[:1].isupper() and len(s.split()) <= 6):
+        return False
+    j = next((j for j in range(i + 1, len(lineas)) if lineas[j].strip()), None)
+    if j is None:
+        return False
+    sig = lineas[j].strip()
+    return bool(_NOTA_DE_EPIGRAFE_RE.match(sig)) and es_nota(sig)
+
+
 _EPIGRAFE_ACABA_EN_PARTICULA_RE = re.compile(
     r"\b(?:como|de|del|la|las|el|los|y|e|o|u|en|a|al|para|por|con|sobre|entre)$")
 
@@ -2497,7 +2514,13 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                 # hasta el siguiente artículo.
                 (re.fullmatch(r"[IVXLCDM]+", stripped)
                  and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO, solo_estructura=True))
-                or (nombre_suelto(stripped)
+                or ((nombre_suelto(stripped)
+                     # Yucatán: 'Carrera Judicial.' / 'Epígrafe reformado DO …' /
+                     # 'Artículo 115.- …': el epígrafe con punto y su nota.
+                     or (lee(Rasgo.EPIGRAFE_CON_PUNTO_ANTES_DE_SU_NOTA)
+                         and _epigrafe_con_punto_y_su_nota(stripped, i, lineas, es_nota_bloque)
+                         and nombre_suelto(stripped[:-1])
+                         and nota_y_articulo(i)))
                     and (not stripped.endswith(",")
                          # Epígrafe envuelto que cierra su primer renglón con coma.
                          or (usa_epigrafes() and _rotulo_con_comas_antes_de_articulo(
