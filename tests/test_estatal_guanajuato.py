@@ -93,3 +93,26 @@ def test_dos_notas_seguidas_son_una_sola_coincidencia():
     t = "(REFORMADO, P.O. 14 DE ABRIL DE 2023) (F. DE E., P.O. 24 DE ABRIL DE 2023)\nTexto"
     m = re.search(g.NOTAS_EN_LINEA, t)
     assert m.group(0) == t.split("\n")[0]
+
+
+def test_el_pdf_de_nombre_opaco_se_toma_del_renglon_de_su_ley():
+    def renglon(nombre, archivo):
+        return (f"<tr><td>{nombre}</td><td>"
+                f'<a href="{_BASE}periodico_pdf/1/PO.pdf">P.O.</a>'
+                f'<a href="{_BASE}pdf/{archivo}">PDF</a></td></tr>')
+    html = ("<table>"
+            + renglon("Ley Org&aacute;nica del Poder Legislativo del Estado de Guanajuato",
+                      "3722/23084a0d-cc24-48c4-96a2-0875e817c2bf.pdf")
+            + renglon("Ley para el Gobierno y\n Administraci&oacute;n de los <b>Municipios</b> del Estado de Guanajuato",
+                      "3741/0b1e2d3c-0000-4000-8000-000000000001.pdf")
+            + "</table>")
+    municipios = next(d for d in _todas()
+                      if d.clave.endswith("ley-para-el-gobierno-y-administracion-de-los-municipios"))
+    assert url_vigente(municipios, lambda url, via=None: html) == \
+        _BASE + "pdf/3741/0b1e2d3c-0000-4000-8000-000000000001.pdf"
+    try:
+        url_vigente(municipios, lambda url, via=None: "<table><tr><td>Otra ley</td></tr></table>")
+    except LookupError as e:
+        assert "ningún renglón" in str(e)
+    else:
+        raise AssertionError("un índice sin el renglón de la ley no resuelve nada")

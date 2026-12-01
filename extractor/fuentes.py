@@ -40,6 +40,7 @@ for _pem in sorted((Path(__file__).resolve().parent.parent / "certs").glob("*.pe
 _HREF_PDF = re.compile(r'href="([^"]+\.pdf)"', re.IGNORECASE)
 _HREF_PDF_CONSULTA = re.compile(r'href="([^"]+\.pdf(?:\?[^"]*)?)"', re.IGNORECASE)
 _FECHA_NOMBRE = re.compile(r"(\d{2})(\d{2})(\d{4})\.pdf$", re.IGNORECASE)
+_FILA = re.compile(r"<tr\b.*?</tr>", re.IGNORECASE | re.DOTALL)
 _ANCLA = re.compile(r"""<a\s[^>]*?href=["']([^"']+)["'][^>]*>(.*?)</a>""",
                     re.IGNORECASE | re.DOTALL)
 
@@ -115,11 +116,30 @@ def _elegir(doc, candidatos: list[str]) -> str:
     return max(candidatos, key=_fecha_nombre)
 
 
+def _texto_visible(html: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def _renglones(doc, html: str) -> str:
+    """Los renglones de la tabla del índice cuyo texto casa con `doc.fila`."""
+    filas = _FILA.findall(html)
+    patron = re.compile(doc.fila, re.IGNORECASE)
+    propias = [f for f in filas if patron.search(_texto_visible(f))]
+    if not propias:
+        raise LookupError(
+            f"{doc.clave}: ningún renglón de {doc.indice} casa con {doc.fila!r} "
+            f"({len(filas)} renglones; el primero con PDF: "
+            f"{next((_texto_visible(f)[:120] for f in filas if _HREF_PDF.search(f)), None)!r})"
+        )
+    return "\n".join(propias)
+
+
 def url_vigente(doc, leer=_leer_indice) -> str:
     """URL del PDF vigente del documento.
 
     Con `indice` + `texto_enlace` gana el href cuyo texto de ancla coincide;
-    con `indice` + `patron` se resuelve contra los href de la página índice;
+    con `indice` + `patron` se resuelve contra los href de la página índice
+    (con `fila`, solo los del renglón de la tabla que nombra la ley);
     si no, es `doc.url` tal cual. `leer` es inyectable para tests.
     """
     if doc.indice and doc.texto_enlace:
@@ -139,6 +159,8 @@ def url_vigente(doc, leer=_leer_indice) -> str:
         return doc.url
     via = getattr(doc, "via_indice", None) or getattr(doc, "via", None)
     html = leer(doc.indice, via) if via else leer(doc.indice)
+    if getattr(doc, "fila", None):
+        html = _renglones(doc, html)
     patron = re.compile(doc.patron, re.IGNORECASE)
     sin_consulta = getattr(doc, "sin_consulta", False)
     href = (_HREF_PDF_CONSULTA if getattr(doc, "consulta", False) or sin_consulta

@@ -8,8 +8,8 @@ lleva la sigla de la ley y la fecha de su última reforma ('LOPEEG_REF_03Nov2026
 dentro de `…/reforma/pdf/<id>/`), de modo que el patrón se ata a la sigla; el
 mismo índice enlaza también el Periódico Oficial (`reforma/periodico_pdf/`), que
 el patrón no admite. Algunas leyes se publican con un nombre opaco (un uuid) que
-cambia con cada reforma: solo se pueden fijar en el índice de códigos, donde es
-el único así; las de /leyes van a `FUERA`.
+cambia con cada reforma: en el índice de códigos es el único así; en /leyes se
+toma del renglón que nombra la ley (`fila`).
 
 Cada página repite arriba el membrete del Instituto con la fecha de la última
 reforma. Las notas de reforma van en su propio renglón, ANTES de lo que anotan,
@@ -101,7 +101,8 @@ FUERA = [
      "Un bloque de nota, capítulo y sección adicionados juntos (artículos 398 Bis a 398 Septies) deja texto fuera del artículo 398: la extracción no queda fiel."),
     (ley("guanajuato", "Ley para el Gobierno y Administración de los Municipios del Estado de Guanajuato",
          "LGAM Gto",
-         medio=MEDIO, indice=_LEYES, via_indice="mx", patron=r"/reforma/pdf/\d+/c860c0f7",
+         medio=MEDIO, indice=_LEYES, via_indice="mx", patron=r"/reforma/pdf/\d+/",
+         fila=r"Ley para el Gobierno y Administraci[oó]n de los Municipios",
          orden="unico", notas=NOTAS, notas_previas=NOTAS_PREVIAS),
      _UUID),
     (ley("guanajuato", "Ley Orgánica del Poder Legislativo del Estado de Guanajuato",

@@ -37,6 +37,10 @@ class Documento:
     # Resolución por texto de ancla (normateca legacy del SAT): los href son
     # blobs opacos del CMS y lo estable es el texto del enlace ("RISAT").
     texto_enlace: str | None = None
+    # Renglón de la tabla del índice (regex sobre su texto visible) donde se
+    # busca el PDF: para los índices que nombran la ley en una celda y enlazan
+    # su PDF con un nombre opaco que cambia en cada reforma.
+    fila: str | None = None
     # Líneas de encabezado que se repiten en cada página del PDF y deben quitarse
     # (además de las genéricas de la Cámara). Suele ser el título del documento.
     titulos_encabezado: tuple[str, ...] = field(default_factory=tuple)
@@ -232,7 +236,7 @@ def activos() -> list[Documento]:
 def a_dict(doc: Documento) -> dict:
     d = {"clave": doc.clave, "etiqueta": doc.etiqueta, "sigla": doc.sigla,
          "tipo": doc.tipo, "parser": doc.parser, "url": doc.url}
-    for campo in ("indice", "patron", "texto_enlace"):
+    for campo in ("indice", "patron", "texto_enlace", "fila"):
         if getattr(doc, campo):
             d[campo] = getattr(doc, campo)
     if doc.titulos_encabezado:
@@ -256,7 +260,7 @@ def de_dict(d: dict) -> Documento:
         clave=d["clave"], etiqueta=d["etiqueta"], sigla=d["sigla"], tipo=d["tipo"],
         parser=d.get("parser", "articulado"), url=d.get("url"),
         indice=d.get("indice"), patron=d.get("patron"),
-        texto_enlace=d.get("texto_enlace"),
+        texto_enlace=d.get("texto_enlace"), fila=d.get("fila"),
         titulos_encabezado=tuple(d.get("titulos_encabezado", ())),
         medio=d.get("medio"), orden=d.get("orden", "ddmmaaaa"),
         huecos=bool(d.get("huecos")), notas=d.get("notas"),
