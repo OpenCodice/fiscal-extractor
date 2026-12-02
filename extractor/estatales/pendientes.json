@@ -54,8 +54,9 @@
     {
       "estado": "edomex",
       "situacion": "pendiente",
-      "intentos": 0,
-      "pista": "La constitución del estado se descarga de https://legislacion.edomex.gob.mx/sites/legislacion.edomex.gob.mx/files/files/pdf/ley/vig/leyvig001.pdf (vía egress-mx: el sitio rechaza IP extranjeras)."
+      "intentos": 1,
+      "pista": "La constitución del estado se descarga de https://legislacion.edomex.gob.mx/sites/legislacion.edomex.gob.mx/files/files/pdf/ley/vig/leyvig001.pdf (vía egress-mx: el sitio rechaza IP extranjeras).",
+      "ultimo_intento": "2026-12-02"
     },
     {
       "estado": "veracruz",
