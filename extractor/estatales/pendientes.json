@@ -54,9 +54,9 @@
     {
       "estado": "edomex",
       "situacion": "pendiente",
-      "intentos": 1,
+      "intentos": 2,
       "pista": "La constitución del estado se descarga de https://legislacion.edomex.gob.mx/sites/legislacion.edomex.gob.mx/files/files/pdf/ley/vig/leyvig001.pdf (vía egress-mx: el sitio rechaza IP extranjeras).",
-      "ultimo_intento": "2026-12-02",
+      "ultimo_intento": "2026-12-03",
       "motivo": "no pasó las compuertas (cerco=success/true forma=success construir=failure impacto=skipped publicar=skipped)",
       "corrida": "https://github.com/OpenCodice/fiscal-extractor/actions/runs/46915654309"
     },
