@@ -67,8 +67,9 @@
     {
       "estado": "veracruz",
       "situacion": "pendiente",
-      "intentos": 0,
-      "pista": "La constitución del estado se descarga de https://www.legisver.gob.mx/leyes/LeyesPDF/CONSTITUCION30102026AI.pdf (vía egress-mx: el sitio rechaza IP extranjeras)."
+      "intentos": 1,
+      "pista": "La constitución del estado se descarga de https://www.legisver.gob.mx/leyes/LeyesPDF/CONSTITUCION30102026AI.pdf (vía egress-mx: el sitio rechaza IP extranjeras).",
+      "ultimo_intento": "2026-12-03"
     },
     {
       "estado": "puebla",
