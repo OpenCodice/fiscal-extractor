@@ -1,0 +1,100 @@
+"""Veracruz: el Congreso del Estado (Secretaría General, Coordinación de
+Investigaciones Legislativas).
+
+Publica el texto vigente de cada ley en https://www.legisver.gob.mx/Inicio.php?p=co
+(códigos) y `?p=le` (leyes): una tabla con un enlace por ley a
+`leyes/LeyesPDF/<NOMBRE><ddmmaaaa>.pdf`, donde la fecha del nombre es la de la
+última reforma y cambia con cada una, de modo que el patrón se ata al prefijo
+del nombre y la fecha se deja libre. Las páginas y los PDF rechazan IP de fuera
+de México: todo va por egress-mx (`via="mx"`). Las páginas enlazan también leyes
+abrogadas y versiones viejas (`LOPODERJUDICIAL06112023.pdf`, 'ABROGADA'), que el
+patrón no admite. El índice de códigos (`p=co`) enlaza con rutas relativas y
+descarga bien; el de leyes (`p=le`) las enlaza con `http://…`, que el Worker
+devuelve como la página de inicio: esas leyes esperan en `FUERA` una opción
+para pedirlas con `https://`.
+
+Cada página repite arriba el membrete del Congreso con la fecha de la última
+actualización. Las notas de reforma van en su propio renglón, ANTES de lo que
+anotan, entre paréntesis y en MAYÚSCULAS: '(REFORMADO, PRIMER PÁRRAFO; G.O. 5
+DE NOVIEMBRE DE 2026)', '(ADICIONADA, G.O. 28 DE MAYO DE 2026)', a veces
+partidas en dos renglones.
+"""
+from . import ley
+
+MEDIO = "Gaceta Oficial del Estado de Veracruz de Ignacio de la Llave"
+_BASE = "https://www.legisver.gob.mx/Inicio.php?p="
+_CODIGOS = _BASE + "co"
+_LEYES = _BASE + "le"
+
+# '(REFORMADO, G.O. 31 DE JULIO DE 2017)', '(REFORMADO; G.O. …)', '(REFORMADO,
+# PRIMER PÁRRAFO; G.O. …)', '(DEROGADO, G.O. …)', '(FE DE ERRATAS, G.O. …)'.
+_VERBO = (r"(?:REFORMAD|ADICIONAD|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
+          r"FE\s+DE\s+ERRATAS|F\.\s?DE\s?E\b)")
+_UNA = rf"\((?:[A-ZÁÉÍÓÚÑ.,;\s]*?){_VERBO}[^()]*?G\.\s?O\.[^()]*\)"
+NOTAS_PREVIAS = rf"^{_UNA}(?:[ \t]*{_UNA})*$"
+NOTAS = NOTAS_PREVIAS
+
+
+def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:
+    # `prefijo`: el comienzo del nombre del PDF; lo que sigue es la fecha.
+    return ley("veracruz", nombre, sigla, medio=MEDIO, indice=indice, via="mx",
+               patron=rf"/LeyesPDF/{prefijo}\d{{6,8}}[A-Za-z0-9]*\.pdf$", orden="unico",
+               notas=NOTAS, notas_previas=NOTAS_PREVIAS, **kw)
+
+
+LEYES = [
+    _ver("Código Electoral para el Estado de Veracruz de Ignacio de la Llave", "CE Ver",
+         _CODIGOS, "CODIGOELECTORAL"),
+    _ver("Código Financiero para el Estado de Veracruz de Ignacio de la Llave", "CF Ver",
+         _CODIGOS, "CODIGOFINANCIEROPARAELEDODEVERACRUZ"),
+    _ver("Código de Procedimientos Administrativos para el Estado de Veracruz de Ignacio de la Llave",
+         "CPA Ver", _CODIGOS, "CPADMINISTRATIVOS"),
+    _ver("Código Hacendario Municipal para el Estado de Veracruz de Ignacio de la Llave",
+         "CHM Ver", _CODIGOS, "CODIGOHACENDARIOMUNICIPALPARAELESTADODEVERACRUZ"),
+]
+
+_HTTP = (
+    "El índice de leyes de su sitio enlaza el PDF con una dirección «http://» que, pedida "
+    "desde México, devuelve la página de inicio del Congreso y no el PDF; con «https://» el "
+    "mismo archivo sí descarga y su extracción queda en cero problemas. Al extractor le falta "
+    "una opción para pedirlo con «https://».")
+
+# Las que no quedaron fieles con las opciones de `ley()`: la reparación
+# autónoma las retoma y las suma sola cuando quedan limpias.
+FUERA = [
+    (_ver("Ley Orgánica del Poder Ejecutivo del Estado de Veracruz de Ignacio de la Llave",
+         "LOPE Ver", _LEYES, "LEYORGANICADELPODEREJECUTIVO"),
+     _HTTP),
+    (_ver("Ley Orgánica del Poder Judicial del Estado de Veracruz de Ignacio de la Llave",
+         "LOPJ Ver", _LEYES, "LEYORGANICADELPODERJUDICIAL"),
+     _HTTP),
+    (_ver("Ley Orgánica del Poder Legislativo del Estado de Veracruz de Ignacio de la Llave",
+         "LOPL Ver", _LEYES, "LEYORGANICADELPODERLEGISLATIVO"),
+     _HTTP),
+    (_ver("Ley de Fiscalización Superior y Rendición de Cuentas del Estado de Veracruz de Ignacio de la Llave",
+         "LFSRC Ver", _LEYES, "LEYDEFISCALIZACIONSUPERIORYRENDICIONDECUENTAS"),
+     _HTTP),
+    (_ver("Ley de Educación del Estado de Veracruz de Ignacio de la Llave", "LE Ver",
+         _LEYES, "LEYDEEDUCACION"),
+     _HTTP),
+    (_ver("Código Civil para el Estado de Veracruz de Ignacio de la Llave", "CC Ver",
+         _CODIGOS, "CCIVIL"),
+     "Un nombre de capítulo largo que termina en punto («De la tutela legítima de las personas con discapacidad intelectual, sordomudos, ebrios consuetudinarios…») no se reconoce como encabezado y queda en el artículo 434: la extracción no queda fiel."),
+    (_ver("Código de Procedimientos Civiles para el Estado de Veracruz", "CPC Ver",
+         _CODIGOS, "CPROCEDIMIENTOSCIVILES"),
+     "Un título adicionado con una nota partida en dos renglones y un artículo rotulado «339-A» sin la palabra «Artículo» dejan texto fuera del artículo 339: la extracción no queda fiel."),
+    (_ver("Código Penal para el Estado Libre y Soberano de Veracruz de Ignacio de la Llave",
+         "CP Ver", _CODIGOS, "CODIGOPENAL"),
+     "Varios capítulos y artículos (267, 282, 299, 309, 336, 345) quedan absorbidos por el artículo anterior o con el encabezado del capítulo pegado: la extracción no queda fiel."),
+    (_ver("Código de Derechos para el Estado de Veracruz de Ignacio de la Llave", "CD Ver",
+         _CODIGOS, "CDERECHOS"),
+     "Una línea de tarifa («Servicios en sala audiovisual por hora: 3.2974 UMA») queda como un encabezado pegado al final del artículo 50: la extracción no queda fiel."),
+    (_ver("Ley Orgánica del Municipio Libre", "LOML Ver", _LEYES, "LEYORGANICADELMUNICIPIOLIBRE"),
+     "El artículo 73 sedecies, que cierra sin punto antes de la nota y el encabezado de una sección, queda absorbido por el anterior: la extracción no queda fiel."),
+    (_ver("Ley Orgánica de la Fiscalía General del Estado de Veracruz de Ignacio de la Llave",
+         "LOFG Ver", _LEYES, "LEYORGANICADELAFISCALIAGENERAL"),
+     "Los artículos con el título en el mismo renglón del número («Artículo 51. Órganos») pierden ese título del texto: la extracción no queda fiel."),
+    (_ver("Ley Orgánica del Tribunal de Justicia Administrativa del Estado de Veracruz",
+         "LOTJA Ver", _LEYES, "LOTJUSTICIAADMINISTRATIVAEVERA"),
+     "Una nota de reforma de la denominación de un título, antes del nombre del título, deja texto fuera del artículo 47: la extracción no queda fiel."),
+]
