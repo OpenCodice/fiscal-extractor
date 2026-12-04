@@ -27,6 +27,7 @@ class Rasgo(Enum):
     # --- limpieza de página -------------------------------------------------
     ROTULO_ABREVIADO = "rotulo-abreviado"
     NOTA_TRAS_EPIGRAFE = "nota-tras-epigrafe"
+    ROTULO_SIN_PALABRA_TRAS_NOTA = "rotulo-sin-palabra-tras-nota"
     # --- texto antes de segmentar -------------------------------------------
     COMILLA_DE_DECRETO = "comilla-de-decreto"
     UNO_COMO_I = "uno-como-i"
@@ -117,6 +118,8 @@ class Rasgo(Enum):
     # previa completa del primer artículo ('(DEROGADO, 4 DE FEBRERO DE 2025)' /
     # 'Artículo 259-A. Se deroga'): la nota no sigue a la marca, es del artículo.
     NOTA_TRAS_DEROGA_DE_ENCABEZADO = "nota-tras-deroga-de-encabezado"
+    # --- cortes de párrafo por la geometría ---------------------------------
+    PARRAFO_SIN_PUNTO_AL_PIE = "parrafo-sin-punto-al-pie"
 
 
 @dataclass(frozen=True)

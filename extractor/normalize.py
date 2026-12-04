@@ -211,6 +211,9 @@ def normalize_body(body: str, heading_label: str, notas: re.Pattern | None = Non
         if (corte is None and cortes and buf and rotulo_solo and len(buf) == 1
                 and not blocks_texto(blocks)):
             corte = cortes.get((f"{rotulo_solo} {anterior}", originales[i]))
+            # El texto pegado al rótulo, sin espacio ('Artículo 112.-Se impondrá…').
+            if corte is None:
+                corte = cortes.get((f"{rotulo_solo}{anterior}", originales[i]))
         if _is_struct_marker(s):
             sigue = corte is False and not SENTENCE_END_RE.search(buf[-1])
             if (not sigue and citas_pendientes and corte is None and buf

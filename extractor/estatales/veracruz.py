@@ -31,7 +31,10 @@ _LEYES = _BASE + "le"
 
 # '(REFORMADO, G.O. 31 DE JULIO DE 2017)', '(REFORMADO; G.O. …)', '(REFORMADO,
 # PRIMER PÁRRAFO; G.O. …)', '(DEROGADO, G.O. …)', '(FE DE ERRATAS, G.O. …)'.
-_VERBO = (r"(?:RE?FORMAD|ADICIONAD|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
+# El PDF trae a veces el verbo con las letras cambiadas ('(ADICIONDAO, G.O.
+# |5 DE MARZO DE 2017)', Código Hacendario Municipal; '(REFROMADA, …)', Código
+# Penal): sigue siendo la nota.
+_VERBO = (r"(?:RE?FORMAD|REFROMAD|ADICIONAD|ADICIOND[AO]|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
           r"FE\s+DE\s+ERRATAS|F\.\s?DE\s?E\b)")
 # La marca de la Gaceta no siempre está ('G.O 30 DE…', '; 16 DE DICIEMBRE DE
 # 2013)', 'RFORMADO'): sin «G.O.», la nota se reconoce por su fecha.
@@ -47,7 +50,39 @@ _SIN_PARENTESIS = rf"(?:ADICIONAD|RE?FORMAD|DEROGAD)[OA]S?,\s*G\.\s?O\.\s*{_FECH
 # estructura, no es texto del artículo anterior.
 _DEL_EDITOR = r"\(N\.\s?DE\s?E\.[^()]*\)"
 NOTAS_PREVIAS = rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_DEL_EDITOR})$"
-NOTAS = NOTAS_PREVIAS
+# La nota del editor marcada con asterisco, tras el texto que anota ('…las
+# disposiciones legales aplicables.*' / '*Nota de Editor: Modificada su
+# numeración por corrimiento, por la adición de la fracción XLII, del' /
+# 'decreto 236 de fecha 1 de julio de 2022.', Código Financiero, art. 186): es
+# una nota, no texto de la ley. Anota lo de arriba, así que no es nota previa;
+# `_nota_del_editor_en_un_renglon` la junta antes en un solo renglón.
+_NOTA_DEL_EDITOR_ASTERISCO = r"\*[ \t]*Nota\s+de\s+[Ee]ditor[:.]"
+NOTAS = rf"(?:{NOTAS_PREVIAS}|^{_NOTA_DEL_EDITOR_ASTERISCO}.*$)"
+_MAX_RENGLONES_NOTA_DEL_EDITOR = 8
+_NOTA_DEL_EDITOR_RE = re.compile(rf"^[ \t]*{_NOTA_DEL_EDITOR_ASTERISCO}")
+_ABRE_OTRA_COSA_RE = re.compile(r"^[ \t]*(?:\(|ART[ÍI]CULO\b|Art[íi]culo\b|T[ÍI]TULO\b|CAP[ÍI]TULO\b|SECCI[ÓO]N\b|[IVXLC]+\.)")
+
+
+def _nota_del_editor_en_un_renglon(texto: str) -> str:
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    i = 0
+    while i < len(lineas):
+        ln = lineas[i]
+        if _NOTA_DEL_EDITOR_RE.match(ln):
+            nota, j = ln.rstrip(), i + 1
+            while (not nota.endswith(".") and j < len(lineas) and j - i <= _MAX_RENGLONES_NOTA_DEL_EDITOR
+                   and lineas[j].strip() and not _ABRE_OTRA_COSA_RE.match(lineas[j])
+                   and not _NOTA_DEL_EDITOR_RE.match(lineas[j])):
+                nota = f"{nota} {lineas[j].strip()}"
+                j += 1
+            if nota.endswith("."):
+                salida.append(nota)
+                i = j
+                continue
+        salida.append(ln)
+        i += 1
+    return "\n".join(salida)
 
 # La fracción cuya nota de reforma va tras el numeral, en su renglón, con el
 # texto de la fracción en el renglón siguiente ('LIII. (REFORMADA, G.O. 17 DE
@@ -89,6 +124,22 @@ def _rotulo_con_letra_suelta(texto: str) -> str:
     return _LETRA_SUELTA_RE.sub(r"\1-\2", texto)
 
 
+# La tabla sin bordes cuyas filas acaban en una cifra ('Reacción 3,583.00' /
+# 'HELICÓPTEROS 551.00'; '8 0.667' / '9 0.500', Código Financiero, arts. 136 J y
+# 136 M), seguida de un párrafo en prosa ('Tratándose de motocicletas…'): la
+# última fila no cierra con punto, pero el párrafo que sigue es otro. Se
+# separa con un renglón en blanco cuando las dos últimas filas son cortas y
+# acaban en cifra, y lo que sigue es un renglón largo de prosa.
+_FILA_CON_CIFRA = r"[^\n]{0,45}\S[ \t]+\$?[ \t]?\d[\d,]*(?:\.\d+)?"
+_PROSA_TRAS_TABLA_RE = re.compile(
+    rf"(?m)^({_FILA_CON_CIFRA}[ \t]*\n{_FILA_CON_CIFRA})[ \t]*\n"
+    r"(?=[ \t]*[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:[ \t]+\S+){6,})")
+
+
+def _parrafo_tras_tabla_con_cifras(texto: str) -> str:
+    return _PROSA_TRAS_TABLA_RE.sub("\\1\n\n", texto)
+
+
 PERFIL = ESTATAL_BASE.con(
     # El nombre del capítulo que envuelve en minúscula y cierra con punto, con
     # su nota debajo y luego el artículo ('CAPÍTULO IV' / 'De la tutela legítima
@@ -99,8 +150,15 @@ PERFIL = ESTATAL_BASE.con(
     # '(DEROGADO, 4 DE FEBRERO DE 2025)' / 'Artículo 259-A. Se deroga' (Código
     # de Procedimientos Administrativos): la última nota es del artículo.
     Rasgo.NOTA_TRAS_DEROGA_DE_ENCABEZADO,
+    # '(REFORMADO, G.O. 29 DE JULIO DE 2013)' / '339-A' / 'El procedimiento se
+    # suspenderá:' (Código de Procedimientos Civiles): el rótulo sin la palabra.
+    Rasgo.ROTULO_SIN_PALABRA_TRAS_NOTA,
+    # '…ni de inversión' / 'prioritaria' al pie y 'El Municipio y las entidades…'
+    # al abrir la página siguiente (Código Hacendario Municipal, art. 422).
+    Rasgo.PARRAFO_SIN_PUNTO_AL_PIE,
     pre_texto=(_fraccion_con_nota_tras_el_numeral, _palabra_de_una_letra_pegada_al_rotulo,
-               _rotulo_con_letra_suelta))
+               _rotulo_con_letra_suelta,
+               _nota_del_editor_en_un_renglon, _parrafo_tras_tabla_con_cifras))
 
 
 def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:

@@ -598,6 +598,9 @@ def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) 
         limpias = _notas_aparte(list(limpias), re.compile(doc.notas_en_linea))
     if perfil.lee(Rasgo.NOTA_TRAS_EPIGRAFE) and doc.notas and doc.notas_previas:
         limpias = _nota_tras_epigrafe(list(limpias), re.compile(doc.notas_previas))
+    if perfil.lee(Rasgo.ROTULO_SIN_PALABRA_TRAS_NOTA) and doc.notas_previas:
+        previas = re.compile(doc.notas_previas)
+        limpias = (_rotulo_sin_palabra_tras_nota(t, previas) for t in limpias)
     if not formulas:
         return "\n".join(limpias)
     # Se detecta sobre el texto ya unido: una fórmula que cruza el salto de
@@ -731,6 +734,27 @@ _ROTULO_GRAVE_RE = re.compile(r"(?m)^ART[Ìí]CULO(?=\s)")
 _ROTULO_BIS_ELE_RE = re.compile(r"(?m)^((?:ART[ÍI]CULO|Art[íi]culo)\s+\d+\s+B)l(S\b)")
 
 
+# Veracruz (`Rasgo.ROTULO_SIN_PALABRA_TRAS_NOTA`): el rótulo del artículo con
+# letra que el PDF deja sin la palabra 'ARTICULO', solo en su renglón, justo tras
+# su nota previa y antes de su texto ('(REFORMADO, G.O. 29 DE JULIO DE 2013)' /
+# '339-A' / 'El procedimiento se suspenderá:', Código de Procedimientos
+# Civiles). Es el rótulo del artículo 339-A y se lee completo, como el
+# abreviado; sin la palabra, el artículo (con el título y el capítulo que lo
+# preceden) quedaba dentro del anterior.
+_ROTULO_SIN_PALABRA_RE = re.compile(r"[ \t]*(\d+-[A-Z])[ \t]*")
+_ABRE_TEXTO_RE = re.compile(r"[ \t]*[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s")
+
+
+def _rotulo_sin_palabra_tras_nota(texto: str, notas_previas: re.Pattern) -> str:
+    lineas = texto.split("\n")
+    for i in range(1, len(lineas) - 1):
+        m = _ROTULO_SIN_PALABRA_RE.fullmatch(lineas[i])
+        if (m and notas_previas.match(lineas[i - 1].strip())
+                and _ABRE_TEXTO_RE.match(lineas[i + 1])):
+            lineas[i] = f"ARTICULO {m.group(1)}"
+    return "\n".join(lineas)
+
+
 def _rotulo_abreviado_completo(texto: str) -> str:
     texto = _ROTULO_BIS_ELE_RE.sub(r"\g<1>I\2", texto)
     texto = _ROTULO_GRAVE_RE.sub("ARTÍCULO", texto)
@@ -856,6 +880,19 @@ _ABRE_ESTRUCTURA_RE = re.compile(
     r"(?i:art[íi]culo|transitorios?|cap[íi]tulo|t[íi]tulo|secci[óo]n|libro|nota)\b")
 _FRACCION_ENTRE_CORCHETES_RE = re.compile(r"^\[[IVXL]{1,6}\.-?\s*[A-ZÁÉÍÓÚÑ]")
 _ABRE_PARRAFO_RE = re.compile(r"^(?:[^a-záéíóúüñ]|[a-zñ]{1,4}[.)]\s)")   # o un inciso: 'd. ', 'ii) '
+
+
+# Veracruz (`Rasgo.PARRAFO_SIN_PUNTO_AL_PIE`): el párrafo que acaba al pie de la
+# página sin su punto, en un renglón corto ('…ni de inversión' / 'prioritaria'),
+# y el siguiente que abre la página con un artículo o una palabra que abre
+# oración ('El Municipio y las entidades podrán…', Código Hacendario Municipal,
+# art. 422). Dentro de la página los separa el espacio entre párrafos; en el
+# salto de página no hay espacio que medir.
+_PALABRA_FINAL_MINUSCULA_RE = re.compile(r"(?:^|\s)[a-záéíóúüñ]{3,}$")
+_ABRE_ORACION_RE = re.compile(
+    r"(?:El|La|Los|Las|Lo|Cuando|Para|En|Si|Se|Por|Con|Sin|Este|Esta|Estos|Estas|"
+    r"Dicho|Dicha|Dichos|Dichas|Tratándose|Asimismo|Además|Todo|Toda|Cada|No)\s+\S")
+_MAX_OCUPA_RENGLON_CORTO = 0.5     # del ancho entre el margen izquierdo y el derecho
 
 
 _ROTULO_EPIGRAFE_RE = re.compile(
@@ -1083,6 +1120,16 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                 and _renglon_de_lista_en_columnas(rb["texto"])):
             return True
         if pb == pa + 1:
+            if (lee(Rasgo.PARRAFO_SIN_PUNTO_AL_PIE) and ra["margen"]
+                    and ra.get("x0") is not None and rb.get("x0") is not None
+                    and abs(rb["x0"] - ra["x0"]) < 2
+                    and ra["x1"] - ra["x0"] < _MAX_OCUPA_RENGLON_CORTO * (ra["margen"] - ra["x0"])
+                    and _PALABRA_FINAL_MINUSCULA_RE.search(ra["texto"])
+                    and not _ACABA_EN_PARTICULA_RE.search(ra["texto"])
+                    and not _ACABA_EN_CONJUNCION_RE.search(ra["texto"])
+                    and not _ROTULO_ART_RE.match(ra["texto"])
+                    and _ABRE_ORACION_RE.match(rb["texto"])):
+                return True
             # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre
             # la página lleva sangría ('…días-multa.' / '      Esta sanción se
             # incrementará…'); un renglón que sigue al de la página anterior
