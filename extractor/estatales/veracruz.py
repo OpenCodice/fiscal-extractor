@@ -28,9 +28,12 @@ _LEYES = _BASE + "le"
 
 # '(REFORMADO, G.O. 31 DE JULIO DE 2017)', '(REFORMADO; G.O. …)', '(REFORMADO,
 # PRIMER PÁRRAFO; G.O. …)', '(DEROGADO, G.O. …)', '(FE DE ERRATAS, G.O. …)'.
-_VERBO = (r"(?:REFORMAD|ADICIONAD|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
+_VERBO = (r"(?:RE?FORMAD|ADICIONAD|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
           r"FE\s+DE\s+ERRATAS|F\.\s?DE\s?E\b)")
-_UNA = rf"\((?:[A-ZÁÉÍÓÚÑ.,;\s]*?){_VERBO}[^()]*?G\.\s?O\.[^()]*\)"
+# La marca de la Gaceta no siempre está ('G.O 30 DE…', '; 16 DE DICIEMBRE DE
+# 2013)', 'RFORMADO'): sin «G.O.», la nota se reconoce por su fecha.
+_FECHA = r"\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE[L]?\s+\d{4}"
+_UNA = rf"\((?:[A-ZÁÉÍÓÚÑ.,;\s]*?){_VERBO}[^()]*?(?:G\.\s?O\b|{_FECHA})[^()]*\)"
 NOTAS_PREVIAS = rf"^{_UNA}(?:[ \t]*{_UNA})*$"
 NOTAS = NOTAS_PREVIAS
 
