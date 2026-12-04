@@ -49,7 +49,14 @@ _SIN_PARENTESIS = rf"(?:ADICIONAD|RE?FORMAD|DEROGAD)[OA]S?,\s*G\.\s?O\.\s*{_FECH
 # …PARA QUEDAR COMO SIGUE)' / 'TITULO DECIMOSEGUNDO', Código Civil): anota la
 # estructura, no es texto del artículo anterior.
 _DEL_EDITOR = r"\(N\.\s?DE\s?E\.[^()]*\)"
-NOTAS_PREVIAS = rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_DEL_EDITOR})$"
+# La declaración de invalidez de la Suprema Corte, sola en su renglón entre
+# la nota de reforma y el artículo que anota, con el asterisco de la nota del
+# editor ('(REFORMADO G.O. 7 DE FEBRERO DE 2013)' / '(DECLARADO INVALIDO POR
+# EXTENSIÓN POR SENTENCIA DE LA SCJN)*' / 'Artículo 163 Bis. …', Código
+# Penal; a veces '…SCJN))*' o '…SCJN*)'): es nota previa, no el último párrafo
+# del artículo anterior.
+_INVALIDEZ = r"\(DECLARAD[OA]S?\s+INV[AÁ]LID[OA]S?\b[^()]*?SCJN\*?\)\)?\*?"
+NOTAS_PREVIAS = rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_DEL_EDITOR}|{_INVALIDEZ})$"
 # La nota del editor marcada con asterisco, tras el texto que anota ('…las
 # disposiciones legales aplicables.*' / '*Nota de Editor: Modificada su
 # numeración por corrimiento, por la adición de la fracción XLII, del' /
