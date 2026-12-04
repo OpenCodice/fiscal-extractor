@@ -97,6 +97,12 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           # debajo ('Carrera Judicial.' / 'Epígrafe reformado DO
                           # 28-08-2025'), en la Ley Orgánica del Poder Judicial.
                           Rasgo.EPIGRAFE_CON_PUNTO_ANTES_DE_SU_NOTA,
+                          # 'Artículos transitorios' cierra el articulado, y el
+                          # renglón del rótulo que abre una oración ('Artículo
+                          # 11 Ter. Para la atención…') no es su epígrafe (Ley
+                          # de la Fiscalía General).
+                          Rasgo.TRANSITORIOS_EN_MINUSCULA,
+                          Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION,
                           pre_texto=(_texto_pegado_al_epigrafe,
                                      _rotulo_con_letra_separada))
 

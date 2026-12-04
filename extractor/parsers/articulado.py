@@ -98,12 +98,13 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 # letra sin guion ('Artículo 132G.'), el numeral tras punto o pegado al ordinal
 # ('Artículo 176-Bis. 3.', 'Artículo 176-Ter2.'), los ordinales latinos más
 # allá de Quinquies y sus erratas ('323 Sextus', '135 Quitus', '356 CUARTER',
-# '152 Quinques').
+# '152 Quinques', '1081 SEPTENDECIES', '1081 VIDECIES' del Código Civil de Veracruz).
 # Es otra regex para no cambiar la lectura de las leyes federales. El paréntesis
 # que sigue al rótulo ('Artículo 58 (Derogado)') es del texto.
 ORDINALES_ESTATAL = (ORDINALES + "|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
-                     "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Octodecies|Quinques")
+                     "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Septendecies|Octodecies|Quinques|"
+                     "Videcies")
 ARTICULO_ESTATAL_RE = re.compile(
     r"^[\"“]?(?:Art[íi]culo|ART[IÍ]CULO|\(SIC\)(?=\s+\d+\s+[A-ZÁÉÍÓÚÑ]+\s*\.-)|Art(?=\.\s*\d+(?:\s+[A-Za-z]+)?\.(?:\s|$)|\.\s*\d+\s+\((?:DEROGAD|Derogad)|\.\s*\d+\.-\s?\(\s?(?:DEROGAD|Derogad))|(?:Art[íi]culos|ART[IÍ]CULOS)(?=\s+\d+\s*[oº°]?\.-?\s))\.?\s+(\d{1,3}(?:,\d{3})+|\d+)\s*(?:/[oº°]|[oº°])?\.?"  # "Artículo"/"ARTÍCULO" + número ('2/o' de la Ley Orgánica del Ejército)
 
@@ -1425,11 +1426,19 @@ CAPITULO_ESTATAL_RE = re.compile(r"^C[AÁ]P" + CAPITULO_RE.pattern[4:]
                                  + rf"|^Cap[íi]tulo\s+(?i:{_ORDINAL_TC})\s*$")
 
 
+_TRANSITORIOS_EN_MINUSCULA_RE = re.compile(r"^[ \t]*Art[íi]culos\s+transitorios[ \t]*$", re.MULTILINE)
+
+
 def _solo_articulado(texto: str, estatal: bool | Perfil = False) -> str:
     """Recorta antes de los Transitorios (todo lo posterior no es articulado vigente)."""
     perfil = _perfil(estatal)
     estatal = perfil.estatal
     m = TRANSITORIOS_RE.search(texto)
+    if perfil.lee(Rasgo.TRANSITORIOS_EN_MINUSCULA):
+        # Yucatán (`Rasgo.TRANSITORIOS_EN_MINUSCULA`): 'Artículos transitorios'.
+        m2 = _TRANSITORIOS_EN_MINUSCULA_RE.search(texto)
+        if m2 and (not m or m2.start() < m.start()):
+            m = m2
     if m:
         texto = texto[: m.start()]
     primero = next((x for x in re.finditer(r"^.*$", texto, re.MULTILINE)
@@ -1908,10 +1917,14 @@ def _epigrafe_largo(resto: str, k: int, lineas: list[str], ART: re.Pattern,
     return None
 
 
+_EPIGRAFE_ORACION_RE = re.compile(r"^(?:El|La|Los|Las|Para)\s|\b[a-záéíóúñ]{2,}r(?:á|án)\b")
+
+
 def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
                           notas: re.Pattern | None, *, sueltos: bool = False,
                           envuelto_en_minuscula: bool = False, largo: bool = False,
-                          con_punto: bool = False) -> tuple[list[str], dict[int, str]]:
+                          con_punto: bool = False,
+                          no_es_oracion: bool = False) -> tuple[list[str], dict[int, str]]:
     """Ley estatal cuyo PDF pone en el renglón del rótulo el epígrafe marginal
     del artículo ('Artículo 1. Sujetos obligados', y el texto en el renglón
     siguiente; el epígrafe puede envolver a un segundo renglón). Solo si casi
@@ -2018,6 +2031,12 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
             salida.append(lineas[i])
             i += 1
             continue
+        if no_es_oracion and _EPIGRAFE_ORACION_RE.search(epi):
+            # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION`): es el primer
+            # renglón del texto, no un epígrafe.
+            salida.append(lineas[i])
+            i += 1
+            continue
         epigrafes[len(salida)] = epi
         previo = next((x.strip() for x in reversed(salida) if x.strip()), "")
         salida.append(lineas[i].strip()[:m.end()])
@@ -2091,7 +2110,8 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
         lineas, marginales = _epigrafes_marginales(
             lineas, ART, notas, sueltos=lee(Rasgo.EPIGRAFE_EN_ROTULO_SUELTO),
             envuelto_en_minuscula=lee(Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA),
-            largo=lee(Rasgo.EPIGRAFE_EN_ROTULO_LARGO), con_punto=lee(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO))
+            largo=lee(Rasgo.EPIGRAFE_EN_ROTULO_LARGO), con_punto=lee(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO),
+            no_es_oracion=lee(Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION))
     ultima = _ultima_aparicion(lineas, ART) if huecos else {}
 
     def nombre_suelto(s: str, continuacion: bool = False) -> bool:

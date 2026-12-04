@@ -64,6 +64,31 @@ def _fraccion_con_nota_tras_el_numeral(texto: str) -> str:
     return _FRACCION_CON_NOTA_RE.sub(r"\1 ", texto)
 
 
+# El rótulo con el texto pegado tras '.-' cuando el texto abre con una letra
+# suelta ('Artículo 409.-A fin de que las entidades…', Código Hacendario
+# Municipal): esa 'A' es la primera palabra del texto, no la letra del
+# artículo. Se separa del rótulo con un espacio.
+_PALABRA_PEGADA_AL_ROTULO_RE = re.compile(
+    r"(?m)^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)\s+\d+\.-)(?=[A-ZÁÉÍÓÚÑ]\s+[a-záéíóúñ])")
+
+
+def _palabra_de_una_letra_pegada_al_rotulo(texto: str) -> str:
+    return _PALABRA_PEGADA_AL_ROTULO_RE.sub(r"\1 ", texto)
+
+
+# El rótulo del artículo con letra, solo en su renglón y con la letra separada
+# por un espacio ('ARTICULO 339 A', Código Civil), con su
+# texto en el renglón siguiente: se escribe con guion ('ARTICULO 339-A'), como
+# los demás artículos con letra. Sin él, el rótulo quedaba dentro del artículo
+# anterior.
+_LETRA_SUELTA_RE = re.compile(
+    r"(?m)^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)\s+\d+)[ \t]+([A-Z])[ \t]*$")
+
+
+def _rotulo_con_letra_suelta(texto: str) -> str:
+    return _LETRA_SUELTA_RE.sub(r"\1-\2", texto)
+
+
 PERFIL = ESTATAL_BASE.con(
     # El nombre del capítulo que envuelve en minúscula y cierra con punto, con
     # su nota debajo y luego el artículo ('CAPÍTULO IV' / 'De la tutela legítima
@@ -74,7 +99,8 @@ PERFIL = ESTATAL_BASE.con(
     # '(DEROGADO, 4 DE FEBRERO DE 2025)' / 'Artículo 259-A. Se deroga' (Código
     # de Procedimientos Administrativos): la última nota es del artículo.
     Rasgo.NOTA_TRAS_DEROGA_DE_ENCABEZADO,
-    pre_texto=(_fraccion_con_nota_tras_el_numeral,))
+    pre_texto=(_fraccion_con_nota_tras_el_numeral, _palabra_de_una_letra_pegada_al_rotulo,
+               _rotulo_con_letra_suelta))
 
 
 def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:

@@ -97,6 +97,16 @@ class Rasgo(Enum):
     # información y la comunicación.') con su nota ('Capítulo adicionado D.O.
     # 22-07-2020') entre el nombre y el artículo.
     NOMBRE_ENVUELTO_ANTES_DE_NOTA = "nombre-envuelto-antes-de-nota"
+    # Los transitorios de la ley abren con 'Artículos transitorios', en
+    # minúscula y solo en su renglón (Ley de la Fiscalía General): ahí termina
+    # el articulado, como con 'TRANSITORIOS'.
+    TRANSITORIOS_EN_MINUSCULA = "transitorios-en-minuscula"
+    # El renglón del rótulo que abre una oración ('Artículo 11 Ter. Para la
+    # atención de los delitos…, la Fiscalía General' / 'del Estado… contará
+    # con…'; 'Artículo 11 Quáter. La Vicefiscalía Especializada…'): lo que sigue
+    # al rótulo no es su epígrafe si empieza con artículo determinado o 'Para',
+    # o si lleva un verbo en futuro. Es el primer renglón del texto.
+    EPIGRAFE_EN_ROTULO_NO_ES_ORACION = "epigrafe-en-rotulo-no-es-oracion"
     # --- epígrafes (Guanajuato) ---------------------------------------------
     # El epígrafe de un renglón, sin puntuación, justo encima del artículo, en
     # una ley donde casi todo artículo lleva el suyo, aunque lleve un verbo en
