@@ -97,6 +97,11 @@ class Rasgo(Enum):
     # información y la comunicación.') con su nota ('Capítulo adicionado D.O.
     # 22-07-2020') entre el nombre y el artículo.
     NOMBRE_ENVUELTO_ANTES_DE_NOTA = "nombre-envuelto-antes-de-nota"
+    # --- epígrafes (Guanajuato) ---------------------------------------------
+    # El epígrafe de un renglón, sin puntuación, justo encima del artículo, en
+    # una ley donde casi todo artículo lleva el suyo, aunque lleve un verbo en
+    # futuro ('Normas administrativas … que se podrán emitir').
+    EPIGRAFE_CON_VERBO_EN_FUTURO = "epigrafe-con-verbo-en-futuro"
 
 
 @dataclass(frozen=True)

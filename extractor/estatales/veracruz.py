@@ -19,6 +19,9 @@ anotan, entre paréntesis y en MAYÚSCULAS: '(REFORMADO, PRIMER PÁRRAFO; G.O. 5
 DE NOVIEMBRE DE 2026)', '(ADICIONADA, G.O. 28 DE MAYO DE 2026)', a veces
 partidas en dos renglones.
 """
+import re
+
+from ..perfil import ESTATAL_BASE, Rasgo
 from . import ley
 
 MEDIO = "Gaceta Oficial del Estado de Veracruz de Ignacio de la Llave"
@@ -36,6 +39,29 @@ _FECHA = r"\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE[L]?\s+\d{4}"
 _UNA = rf"\((?:[A-ZÁÉÍÓÚÑ.,;\s]*?){_VERBO}[^()]*?(?:G\.\s?O\b|{_FECHA})[^()]*\)"
 NOTAS_PREVIAS = rf"^{_UNA}(?:[ \t]*{_UNA})*$"
 NOTAS = NOTAS_PREVIAS
+
+# La fracción cuya nota de reforma va tras el numeral, en su renglón, con el
+# texto de la fracción en el renglón siguiente ('LIII. (REFORMADA, G.O. 17 DE
+# SEPTIEMBRE DE 2020)' / 'Servicios en sala audiovisual por hora: 3.2974 UMA',
+# Código de Derechos, art. 50): el numeral, la nota y el texto son un solo
+# párrafo, en el orden del PDF. Sin unirlos, el texto quedaba como párrafo
+# suelto sin numeral y, al cerrar el artículo, con forma de encabezado.
+_FRACCION_CON_NOTA_RE = re.compile(
+    rf"(?m)^([ \t]*[IVXLC]+\.[ \t]*{_UNA})[ \t]*\n[ \t]*(?=[A-ZÁÉÍÓÚÑ][a-záéíóúñ])"
+    r"(?!Art[íi]culo\b|ART[ÍI]CULO\b)")
+
+
+def _fraccion_con_nota_tras_el_numeral(texto: str) -> str:
+    return _FRACCION_CON_NOTA_RE.sub(r"\1 ", texto)
+
+
+PERFIL = ESTATAL_BASE.con(
+    # El nombre del capítulo que envuelve en minúscula y cierra con punto, con
+    # su nota debajo y luego el artículo ('CAPÍTULO IV' / 'De la tutela legítima
+    # de las personas … ebrios' / 'consuetudinarios, y de los que … enervantes.'
+    # / '(REFORMADO, G.O. 30 DE ABRIL DE 2009)' / 'ARTICULO 435', Código Civil).
+    Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
+    pre_texto=(_fraccion_con_nota_tras_el_numeral,))
 
 
 def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:

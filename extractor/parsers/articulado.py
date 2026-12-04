@@ -2275,11 +2275,22 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
         if sigue_a_derogado(i):
             return False
         renglones = []
+        corte = None
         for j in range(i, len(lineas)):
             s = lineas[j].strip()
             if j > i and (abre_articulo(s, j) or _es_encabezado(s) or es_nota_bloque(s)):
+                corte = s if abre_articulo(s, j) else None
                 break
             renglones.append(s)
+        # Guanajuato (`Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO`): en una ley donde casi
+        # todo artículo lleva epígrafe, el de un renglón justo encima del artículo
+        # puede llevar un verbo en futuro ('Normas administrativas de observancia
+        # general que se podrán emitir' / 'Artículo 297.'): es su epígrafe.
+        if (lee(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO) and corte is not None
+                and len(renglones) == 1 and usa_epigrafes()
+                and len(renglones[0].split()) <= EPIGRAFE_MAX_PALABRAS
+                and not re.search(r"[.;:,]", renglones[0])):
+            return False
         return es_prosa(" ".join(renglones), rotulos_largos=usa_epigrafes())
 
     def oraciones_hasta_articulo(i: int) -> bool:

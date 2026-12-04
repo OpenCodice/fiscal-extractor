@@ -17,9 +17,16 @@ entre paréntesis y en MAYÚSCULAS: '(REFORMADO, P.O. 3 DE JUNIO DE 2011)',
 '(PÁRRAFO ADICIONADO, P.O. 10 DE ABRIL DE 2026)', a veces dos juntas '(REFORMADO,
 P.O. 14 DE ABRIL DE 2023) (F. DE E., P.O. 24 DE ABRIL DE 2023)'.
 """
+from ..perfil import ESTATAL_BASE, Rasgo
 from . import ley
 
 MEDIO = "Periódico Oficial del Gobierno del Estado de Guanajuato"
+
+# El epígrafe de un renglón con un verbo en futuro ('Normas administrativas de
+# observancia general que se podrán emitir', Ley para el Gobierno y
+# Administración de los Municipios, art. 297) es epígrafe, no un párrafo del
+# artículo anterior.
+PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO)
 _LEYES = "https://www.congresogto.gob.mx/leyes"
 _CODIGOS = "https://www.congresogto.gob.mx/codigos"
 
