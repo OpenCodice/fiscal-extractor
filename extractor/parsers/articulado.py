@@ -1473,7 +1473,9 @@ CAPITULO_ESTATAL_RE = re.compile(r"^C[AÁ]P" + CAPITULO_RE.pattern[4:]
                                  + rf"|^Cap[íi]tulo\s+(?i:{_ORDINAL_TC})\s*$")
 
 
-_TRANSITORIOS_EN_MINUSCULA_RE = re.compile(r"^[ \t]*Art[íi]culos\s+transitorios[ \t]*$", re.MULTILINE)
+# Con dos puntos o sin ellos ('Artículos transitorios:', Ley del Sistema
+# Estatal Anticorrupción).
+_TRANSITORIOS_EN_MINUSCULA_RE = re.compile(r"^[ \t]*Art[íi]culos\s+transitorios:?[ \t]*$", re.MULTILINE)
 
 
 def _solo_articulado(texto: str, estatal: bool | Perfil = False) -> str:
@@ -1964,7 +1966,8 @@ def _epigrafe_largo(resto: str, k: int, lineas: list[str], ART: re.Pattern,
     return None
 
 
-_EPIGRAFE_ORACION_RE = re.compile(r"^(?:El|La|Los|Las|Para)\s|\b[a-záéíóúñ]{2,}r(?:á|án)\b")
+_EPIGRAFE_ARTICULO_RE = re.compile(r"^(?:El|La|Los|Las|Para)\s")
+_EPIGRAFE_FUTURO_RE = re.compile(r"\b[a-záéíóúñ]{2,}r(?:á|án)\b")
 
 
 def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
@@ -2078,9 +2081,15 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
             salida.append(lineas[i])
             i += 1
             continue
-        if no_es_oracion and _EPIGRAFE_ORACION_RE.search(epi):
+        if no_es_oracion and (_EPIGRAFE_FUTURO_RE.search(epi)
+                              or (_EPIGRAFE_ARTICULO_RE.match(epi)
+                                  and len(ln) >= _EPIGRAFE_ENVUELTO_DESDE)):
             # Yucatán (`Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION`): es el primer
-            # renglón del texto, no un epígrafe.
+            # renglón del texto, no un epígrafe. Uno que abre con artículo solo si
+            # el renglón llega al margen ('Artículo 11 Ter. Para la atención de
+            # los delitos de Extorsión, la Fiscalía General'): uno corto es el
+            # epígrafe ('Artículo 20. La evaluación de los educandos', Ley de
+            # Educación).
             salida.append(lineas[i])
             i += 1
             continue
