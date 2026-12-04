@@ -2576,7 +2576,13 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
 
         if (lee(Rasgo.NOTA_SIGUE_EN_BLOQUE) and en_bloque and nota_previa and stripped
                 and not nota_previa.endswith((".", ")"))
-                and not abre_articulo(stripped, i)):
+                and not abre_articulo(stripped, i)
+                # Veracruz: 'Se deroga' (del capítulo) y la nota previa del
+                # artículo debajo, entera en su renglón: no es la misma nota.
+                and not (lee(Rasgo.NOTA_TRAS_DEROGA_DE_ENCABEZADO) and notas_previas is not None
+                         and MARCA_DEROGADO_RE.fullmatch(nota_previa)
+                         and notas_previas.match(stripped)
+                         and not _nota_abierta(stripped))):
             nota_previa = stripped      # la nota sigue: 'ARTÍCULO 14 DE LAS DISPOSICIONES …'
             continue
         if (lee(Rasgo.NOTA_DEL_EDITOR_SIGUE) and en_bloque and previas_bloque and stripped

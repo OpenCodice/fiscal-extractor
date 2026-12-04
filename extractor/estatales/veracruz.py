@@ -37,7 +37,16 @@ _VERBO = (r"(?:RE?FORMAD|ADICIONAD|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
 # 2013)', 'RFORMADO'): sin «G.O.», la nota se reconoce por su fecha.
 _FECHA = r"\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE[L]?\s+\d{4}"
 _UNA = rf"\((?:[A-ZÁÉÍÓÚÑ.,;\s]*?){_VERBO}[^()]*?(?:G\.\s?O\b|{_FECHA})[^()]*\)"
-NOTAS_PREVIAS = rf"^{_UNA}(?:[ \t]*{_UNA})*$"
+# La nota a la que el PDF dejó sin paréntesis, sola en su renglón y con la
+# marca de la Gaceta ('ADICIONADO, G.O. 9 DE MAYO DE 2025' antes del 'Artículo
+# 59 Quinquies', Código de Derechos): es la misma nota previa.
+_SIN_PARENTESIS = rf"(?:ADICIONAD|RE?FORMAD|DEROGAD)[OA]S?,\s*G\.\s?O\.\s*{_FECHA}"
+# La nota del editor entre paréntesis, en varios renglones, antes de un título
+# ('(N. DE E. SE REDUCE A NUEVE EL NUMERO DE CAPITULOS' / 'DEL PRESENTE TITULO,
+# …PARA QUEDAR COMO SIGUE)' / 'TITULO DECIMOSEGUNDO', Código Civil): anota la
+# estructura, no es texto del artículo anterior.
+_DEL_EDITOR = r"\(N\.\s?DE\s?E\.[^()]*\)"
+NOTAS_PREVIAS = rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_DEL_EDITOR})$"
 NOTAS = NOTAS_PREVIAS
 
 # La fracción cuya nota de reforma va tras el numeral, en su renglón, con el
@@ -61,6 +70,10 @@ PERFIL = ESTATAL_BASE.con(
     # de las personas … ebrios' / 'consuetudinarios, y de los que … enervantes.'
     # / '(REFORMADO, G.O. 30 DE ABRIL DE 2009)' / 'ARTICULO 435', Código Civil).
     Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
+    # 'CAPÍTULO VI' / '(CAPITULO DEROGADO, …)' / su nombre / 'Se deroga' /
+    # '(DEROGADO, 4 DE FEBRERO DE 2025)' / 'Artículo 259-A. Se deroga' (Código
+    # de Procedimientos Administrativos): la última nota es del artículo.
+    Rasgo.NOTA_TRAS_DEROGA_DE_ENCABEZADO,
     pre_texto=(_fraccion_con_nota_tras_el_numeral,))
 
 
