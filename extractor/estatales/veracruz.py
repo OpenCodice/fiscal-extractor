@@ -101,3 +101,13 @@ FUERA = [
          "LOTJA Ver", _LEYES, "LOTJUSTICIAADMINISTRATIVAEVERA"),
      "Una nota de reforma de la denominación de un título, antes del nombre del título, deja texto fuera del artículo 47: la extracción no queda fiel."),
 ]
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-04): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "veracruz/codigo-de-derechos",
+    "veracruz/codigo-de-procedimientos-civiles",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
