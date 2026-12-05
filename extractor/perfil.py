@@ -108,6 +108,15 @@ class Rasgo(Enum):
     # al rótulo no es su epígrafe si empieza con artículo determinado o 'Para',
     # o si lleva un verbo en futuro. Es el primer renglón del texto.
     EPIGRAFE_EN_ROTULO_NO_ES_ORACION = "epigrafe-en-rotulo-no-es-oracion"
+    # La fracción que cierra sin puntuación ('…en las gacetas municipales para
+    # que entre en vigor' / 'V. La posibilidad de considerar…'), sin el espacio
+    # de un párrafo, seguida de la numeral romana que sigue a la que abrió unos
+    # renglones antes ('IV. El medio en que se difundirá…'): es otra fracción.
+    FRACCION_CONSECUTIVA_SIN_CIERRE = "fraccion-consecutiva-sin-cierre"
+    # El artículo del decreto de expedición en minúsculas ('Artículo segundo. Se
+    # expide la Ley de Procuración de Justicia Ambiental…'), tras el último
+    # artículo de la ley: ahí termina el articulado, como con 'ARTÍCULO SEGUNDO'.
+    ARTICULO_DE_DECRETO_EN_MINUSCULAS = "articulo-de-decreto-en-minusculas"
     # --- epígrafes (Guanajuato) ---------------------------------------------
     # El epígrafe de un renglón, sin puntuación, justo encima del artículo, en
     # una ley donde casi todo artículo lleva el suyo, aunque lleve un verbo en

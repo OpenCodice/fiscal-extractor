@@ -868,6 +868,34 @@ _INCISO_MAYUSCULA_RE = re.compile(r"^[A-Z]\)\s+\S")
 _FIN_DE_FRACCION_CON_COMA_RE = re.compile(r";\s+[yoeu],$")
 _FRACCION_GUION_RE = re.compile(r"^[IVXL]{1,6}\.-\s*[A-ZÁÉÍÓÚÑ]")
 _FIN_CON_COMA_Y_RE = re.compile(r"[a-záéíóúüñ)],\s+y$")
+_NUMERAL_DE_FRACCION_RE = re.compile(r"^([IVXL]{1,6})(\.-?)\s*[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]")
+_ROMANOS = {"I": 1, "V": 5, "X": 10, "L": 50}
+
+
+def _de_romano(s: str) -> int:
+    total = 0
+    for k, c in enumerate(s):
+        v = _ROMANOS[c]
+        total += -v if k + 1 < len(s) and _ROMANOS[s[k + 1]] > v else v
+    return total
+
+
+def _fraccion_consecutiva(crudos: list, a: int, siguiente: str, atras: int = 12) -> bool:
+    """¿`siguiente` abre con la numeral romana que sigue a la de la fracción que
+    abre unos renglones antes del renglón `a` (inclusive), con el mismo
+    separador, sin otra numeral entre ambas? El renglón `a` no acaba en una
+    palabra que pida la siguiente ('…de la fracción' / 'V. …' es una cita)."""
+    m = _NUMERAL_DE_FRACCION_RE.match(siguiente)
+    texto_a = crudos[a][2]["texto"]
+    if not m or _ACABA_EN_PARTICULA_RE.search(texto_a) or re.search(
+            r"\b(?:fracci[óo]n|fracciones|y|e|o|u|a)$", texto_a, re.IGNORECASE):
+        return False
+    n = _de_romano(m.group(1))
+    for k in range(a, max(a - atras, -1), -1):
+        previa = _NUMERAL_DE_FRACCION_RE.match(crudos[k][2]["texto"])
+        if previa:
+            return previa.group(2) == m.group(2) and _de_romano(previa.group(1)) == n - 1
+    return False
 _FRACCION_O_INCISO_RE = re.compile(r"^(?:[IVXL]{1,6}\.|[a-zñ]\))\s+[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]")
 # Renglón de una lista numerada a varias columnas ('1.- Abalá 28.- Dzilam de
 # 54.- Muxupip 81.- Tekom'): al menos tres entradas 'N.- Nombre' en el renglón.
@@ -1115,6 +1143,13 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # 34.- Hocabá 62.- Sacalum 87.- Tetiz' / '10.- Cantamayec 35.- …') es su
         # propio párrafo, también el que sigue el nombre partido de una entrada
         # ('Pueblo 46.- Mama 74.- Tahmek 99.- Uayma').
+        # Yucatán (`Rasgo.FRACCION_CONSECUTIVA_SIN_CIERRE`): la fracción cierra
+        # sin puntuación ('…para que entre en vigor' / 'V. La posibilidad…') y la
+        # numeral que sigue es la siguiente a la de la fracción que abrió unos
+        # renglones antes ('IV. El medio en que…'): es otra fracción.
+        if (lee(Rasgo.FRACCION_CONSECUTIVA_SIN_CIERRE)
+                and _fraccion_consecutiva(crudos, a, rb["texto"])):
+            return True
         if (lee(Rasgo.RENGLON_DE_LISTA_EN_COLUMNAS) and pa == pb
                 and _renglon_de_lista_en_columnas(ra["texto"])
                 and _renglon_de_lista_en_columnas(rb["texto"])):
@@ -1475,6 +1510,9 @@ CAPITULO_ESTATAL_RE = re.compile(r"^C[AÁ]P" + CAPITULO_RE.pattern[4:]
 
 # Con dos puntos o sin ellos ('Artículos transitorios:', Ley del Sistema
 # Estatal Anticorrupción).
+_ARTICULO_DE_DECRETO_EN_MINUSCULAS_RE = re.compile(
+    r"^[ \t]*Art[íi]culo\s+(?:primero|segundo|tercero|cuarto|quinto|sexto|s[ée]ptimo|"
+    r"octavo|noveno|d[ée]cimo|[úu]nico)\.\s+Se\s+expide\s+(?:la|el)\s", re.MULTILINE)
 _TRANSITORIOS_EN_MINUSCULA_RE = re.compile(r"^[ \t]*Art[íi]culos\s+transitorios:?[ \t]*$", re.MULTILINE)
 
 
@@ -1495,6 +1533,12 @@ def _solo_articulado(texto: str, estatal: bool | Perfil = False) -> str:
     if primero:
         d = (ARTICULO_DECRETO_ESTATAL_RE if estatal else ARTICULO_DECRETO_RE).search(
             texto, primero.end())
+        if perfil.lee(Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS):
+            # Yucatán (`Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS`): 'Artículo
+            # segundo. Se expide la Ley…', tras el último artículo de la ley.
+            d2 = _ARTICULO_DE_DECRETO_EN_MINUSCULAS_RE.search(texto, primero.end())
+            if d2 and (not d or d2.start() < d.start()):
+                d = d2
         if d:
             texto = _sin_rotulo_final(texto[: d.start()])
     # Estatal: el decreto de expedición abre «LEY …» antes del primer artículo y
@@ -2019,7 +2063,13 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
         # ('Artículo 371 Bis. Órgano de control interno', y el texto debajo). Solo
         # un rótulo corto y sin puntuación, sin verbo ni 'deroga', con un renglón
         # en mayúscula debajo que no es otro rótulo, encabezado ni nota.
-        elegidos = {i for i in marginales if _epigrafe_suelto(todos[i][1], i, lineas, ART, notas)}
+        # El rótulo con guion ('Artículo 146.- Presentada la demanda la
+        # Magistrada o Magistrado' / 'Presidente del Tribunal…') es el de una ley
+        # que escribe el texto a renglón seguido: lo que sigue es su primer
+        # renglón, no un epígrafe.
+        elegidos = {i for i in marginales
+                    if not lineas[i].strip()[:todos[i][0].end()].rstrip().endswith("-")
+                    and _epigrafe_suelto(todos[i][1], i, lineas, ART, notas)}
         if not elegidos:
             return lineas, {}
     salida: list[str] = []

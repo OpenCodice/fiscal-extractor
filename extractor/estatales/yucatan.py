@@ -102,6 +102,13 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           # 11 Ter. Para la atención…') no es su epígrafe (Ley
                           # de la Fiscalía General).
                           Rasgo.TRANSITORIOS_EN_MINUSCULA,
+                          # Una fracción que cierra sin puntuación seguida de la
+                          # numeral siguiente ('…para que entre en vigor' / 'V. La
+                          # posibilidad…', LRA 16) y el artículo del decreto de
+                          # expedición en minúsculas tras el último de la ley
+                          # ('Artículo segundo. Se expide…', Ley de Asentamientos).
+                          Rasgo.FRACCION_CONSECUTIVA_SIN_CIERRE,
+                          Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS,
                           Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION,
                           pre_texto=(_texto_pegado_al_epigrafe,
                                      _rotulo_con_letra_separada))
