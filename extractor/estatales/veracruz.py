@@ -56,7 +56,18 @@ _DEL_EDITOR = r"\(N\.\s?DE\s?E\.[^()]*\)"
 # Penal; a veces '…SCJN))*' o '…SCJN*)'): es nota previa, no el último párrafo
 # del artículo anterior.
 _INVALIDEZ = r"\(DECLARAD[OA]S?\s+INV[AÁ]LID[OA]S?\b[^()]*?SCJN\*?\)\)?\*?"
-NOTAS_PREVIAS = rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_DEL_EDITOR}|{_INVALIDEZ})$"
+# La nota a la que el PDF dejó sin el paréntesis de cierre, sola en su renglón
+# antes del artículo ('(DECLARADO INVALIDO POR SENTENCIA DE LA SCJN*)' /
+# '(REFORMADO, G.O. 11 DE MARZO DE 2021' / 'Artículo 331. …', Código Penal):
+# es la misma nota previa.
+_SIN_CIERRE = rf"\((?:RE?FORMAD|ADICIONAD|DEROGAD)[OA]S?,\s*G\.\s?O\.\s*{_FECHA}"
+# La nota con solo la fecha de la Gaceta y el asterisco de una nota del editor,
+# antes de un encabezado ('(G.O. 27 DE SEPTIEMBRE DE 2018)' / '*' / 'CAPÍTULO
+# II TER', Código Penal): anota el capítulo. `_asterisco_suelto_tras_nota`
+# junta antes el asterisco a su renglón.
+_SOLO_FECHA = rf"\(G\.\s?O\.\s*{_FECHA}\)[ \t]*\*"
+NOTAS_PREVIAS = (rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_SIN_CIERRE}|{_DEL_EDITOR}"
+                 rf"|{_INVALIDEZ}|{_SOLO_FECHA})$")
 # La nota del editor marcada con asterisco, tras el texto que anota ('…las
 # disposiciones legales aplicables.*' / '*Nota de Editor: Modificada su
 # numeración por corrimiento, por la adición de la fracción XLII, del' /
@@ -70,6 +81,18 @@ _NOTA_DEL_EDITOR_RE = re.compile(rf"^[ \t]*{_NOTA_DEL_EDITOR_ASTERISCO}")
 _ABRE_OTRA_COSA_RE = re.compile(r"^[ \t]*(?:\(|ART[ÍI]CULO\b|Art[íi]culo\b|T[ÍI]TULO\b|CAP[ÍI]TULO\b|SECCI[ÓO]N\b|[IVXLC]+\.)")
 
 
+_CIERRA_CON_REMISION_RE = re.compile(r"\.[ \t]+\([^()]*\.\)$")
+
+
+def _cierra_nota(nota: str) -> bool:
+    # La nota cierra con su punto o, si termina con la remisión entre
+    # paréntesis ('… el 9 de octubre de 2019. (Ver parte final de este
+    # documento en la sección de' / 'registro de reformas y modificaciones.)',
+    # Código Penal, arts. 42, 94, 167, 206 Ter, 318 y 371), con el punto y el
+    # paréntesis que cierra esa remisión, abierto dentro de la misma nota.
+    return nota.endswith(".") or _CIERRA_CON_REMISION_RE.search(nota) is not None
+
+
 def _nota_del_editor_en_un_renglon(texto: str) -> str:
     lineas = texto.split("\n")
     salida: list[str] = []
@@ -78,18 +101,25 @@ def _nota_del_editor_en_un_renglon(texto: str) -> str:
         ln = lineas[i]
         if _NOTA_DEL_EDITOR_RE.match(ln):
             nota, j = ln.rstrip(), i + 1
-            while (not nota.endswith(".") and j < len(lineas) and j - i <= _MAX_RENGLONES_NOTA_DEL_EDITOR
+            while (not _cierra_nota(nota) and j < len(lineas) and j - i <= _MAX_RENGLONES_NOTA_DEL_EDITOR
                    and lineas[j].strip() and not _ABRE_OTRA_COSA_RE.match(lineas[j])
                    and not _NOTA_DEL_EDITOR_RE.match(lineas[j])):
                 nota = f"{nota} {lineas[j].strip()}"
                 j += 1
-            if nota.endswith("."):
+            if _cierra_nota(nota):
                 salida.append(nota)
                 i = j
                 continue
         salida.append(ln)
         i += 1
     return "\n".join(salida)
+
+_ASTERISCO_SUELTO_RE = re.compile(rf"(?m)^([ \t]*\(G\.\s?O\.\s*{_FECHA}\))[ \t]*\n[ \t]*\*[ \t]*$")
+
+
+def _asterisco_suelto_tras_nota(texto: str) -> str:
+    return _ASTERISCO_SUELTO_RE.sub(r"\1 *", texto)
+
 
 # La fracción cuya nota de reforma va tras el numeral, en su renglón, con el
 # texto de la fracción en el renglón siguiente ('LIII. (REFORMADA, G.O. 17 DE
@@ -165,7 +195,8 @@ PERFIL = ESTATAL_BASE.con(
     Rasgo.PARRAFO_SIN_PUNTO_AL_PIE,
     pre_texto=(_fraccion_con_nota_tras_el_numeral, _palabra_de_una_letra_pegada_al_rotulo,
                _rotulo_con_letra_suelta,
-               _nota_del_editor_en_un_renglon, _parrafo_tras_tabla_con_cifras))
+               _nota_del_editor_en_un_renglon, _parrafo_tras_tabla_con_cifras,
+               _asterisco_suelto_tras_nota))
 
 
 def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:
