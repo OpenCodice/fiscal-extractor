@@ -33,9 +33,12 @@ _LEYES = _BASE + "le"
 # PRIMER PÁRRAFO; G.O. …)', '(DEROGADO, G.O. …)', '(FE DE ERRATAS, G.O. …)'.
 # El PDF trae a veces el verbo con las letras cambiadas ('(ADICIONDAO, G.O.
 # |5 DE MARZO DE 2017)', Código Hacendario Municipal; '(REFROMADA, …)', Código
-# Penal): sigue siendo la nota.
+# Penal): sigue siendo la nota. La fe de erratas abreviada '(F. E. 20 DE
+# FEBRERO DE 2015)', pegada a la nota de un capítulo ('(ADICIONADO, CAPÍTULO
+# VI TER, G.O. 27 DE ENERO DE 2015)(F. E. 20 DE FEBRERO DE 2015)' / 'CAPÍTULO
+# VI TER', Código Penal), también: sin ella la nota quedaba al final del 173 Bis.
 _VERBO = (r"(?:RE?FORMAD|REFROMAD|ADICIONAD|ADICIOND[AO]|DEROGAD|REUBICAD|RECORRID|CAMBIAD|ACLARAD|"
-          r"FE\s+DE\s+ERRATAS|F\.\s?DE\s?E\b)")
+          r"FE\s+DE\s+ERRATAS|F\.\s?DE\s?E\b|F\.\s?E\.)")
 # La marca de la Gaceta no siempre está ('G.O 30 DE…', '; 16 DE DICIEMBRE DE
 # 2013)', 'RFORMADO'): sin «G.O.», la nota se reconoce por su fecha.
 _FECHA = r"\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE[L]?\s+\d{4}"
@@ -66,8 +69,15 @@ _SIN_CIERRE = rf"\((?:RE?FORMAD|ADICIONAD|DEROGAD)[OA]S?,\s*G\.\s?O\.\s*{_FECHA}
 # II TER', Código Penal): anota el capítulo. `_asterisco_suelto_tras_nota`
 # junta antes el asterisco a su renglón.
 _SOLO_FECHA = rf"\(G\.\s?O\.\s*{_FECHA}\)[ \t]*\*"
+# La nota del editor que anota un capítulo entero, tras su último artículo y
+# antes del encabezado del capítulo siguiente, con el asterisco solo en el
+# renglón de arriba ('*' / 'Nota de Editor. Este Capítulo fue Derogado por el
+# Decreto 678 …' / '… las fichas de reforma No. 92 y 95)' / 'CAPÍTULO III',
+# Código Penal, tras el 318 Nonies): no es texto del último artículo, sino
+# estructura. `_nota_de_capitulo_en_un_renglon` la junta antes en un renglón.
+_NOTA_DE_CAPITULO = r"\*[ \t]*Nota\s+de\s+[Ee]ditor\.[ \t]+Este\s+Cap[íi]tulo\s+fue\b[^\n]*"
 NOTAS_PREVIAS = (rf"^(?:{_UNA}(?:[ \t]*{_UNA})*|{_SIN_PARENTESIS}|{_SIN_CIERRE}|{_DEL_EDITOR}"
-                 rf"|{_INVALIDEZ}|{_SOLO_FECHA})$")
+                 rf"|{_INVALIDEZ}|{_SOLO_FECHA}|{_NOTA_DE_CAPITULO})$")
 # La nota del editor marcada con asterisco, tras el texto que anota ('…las
 # disposiciones legales aplicables.*' / '*Nota de Editor: Modificada su
 # numeración por corrimiento, por la adición de la fracción XLII, del' /
@@ -119,6 +129,21 @@ _ASTERISCO_SUELTO_RE = re.compile(rf"(?m)^([ \t]*\(G\.\s?O\.\s*{_FECHA}\))[ \t]*
 
 def _asterisco_suelto_tras_nota(texto: str) -> str:
     return _ASTERISCO_SUELTO_RE.sub(r"\1 *", texto)
+
+
+# '*' solo en su renglón, la nota del editor sobre el capítulo en varios
+# renglones y, justo después, el encabezado del capítulo siguiente: la nota
+# va en un solo renglón, con su asterisco ('* Nota de Editor. Este Capítulo
+# fue …'), para que se lea como nota previa del encabezado.
+_NOTA_DE_CAPITULO_RE = re.compile(
+    r"(?m)^[ \t]*\*[ \t]*\n([ \t]*Nota[ \t]+de[ \t]+[Ee]ditor\.[ \t]+Este[ \t]+Cap[íi]tulo[ \t]+fue\b"
+    r"[^\n]*(?:\n(?![ \t]*(?:CAP[ÍI]TULO|T[ÍI]TULO|SECCI[ÓO]N|LIBRO|ART[ÍI]CULO|Art[íi]culo)\b)[^\n]+){0,15})"
+    r"\n(?=[ \t]*(?:CAP[ÍI]TULO|T[ÍI]TULO)\b)")
+
+
+def _nota_de_capitulo_en_un_renglon(texto: str) -> str:
+    return _NOTA_DE_CAPITULO_RE.sub(
+        lambda m: "* " + " ".join(ln.strip() for ln in m.group(1).split("\n")) + "\n", texto)
 
 
 # La fracción cuya nota de reforma va tras el numeral, en su renglón, con el
@@ -196,7 +221,7 @@ PERFIL = ESTATAL_BASE.con(
     pre_texto=(_fraccion_con_nota_tras_el_numeral, _palabra_de_una_letra_pegada_al_rotulo,
                _rotulo_con_letra_suelta,
                _nota_del_editor_en_un_renglon, _parrafo_tras_tabla_con_cifras,
-               _asterisco_suelto_tras_nota))
+               _asterisco_suelto_tras_nota, _nota_de_capitulo_en_un_renglon))
 
 
 def _ver(nombre: str, sigla: str, indice: str, prefijo: str, **kw) -> object:
