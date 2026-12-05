@@ -129,6 +129,12 @@ class Rasgo(Enum):
     NOTA_TRAS_DEROGA_DE_ENCABEZADO = "nota-tras-deroga-de-encabezado"
     # --- cortes de párrafo por la geometría ---------------------------------
     PARRAFO_SIN_PUNTO_AL_PIE = "parrafo-sin-punto-al-pie"
+    # --- tablas sin bordes (Guanajuato) -------------------------------------
+    # Una fila numerada de una tabla de dos columnas sin bordes cuyas dos
+    # celdas dicen lo mismo y envuelven igual ('11. Dolores Hidalgo Cuna de la
+    # Dolores Hidalgo Cuna de la' / 'Independencia Nacional Independencia
+    # Nacional'): sale intercalada por renglones; se lee celda por celda.
+    FILA_DE_CELDAS_IGUALES_ENVUELTA = "fila-de-celdas-iguales-envuelta"
 
 
 @dataclass(frozen=True)

@@ -26,7 +26,11 @@ MEDIO = "Periódico Oficial del Gobierno del Estado de Guanajuato"
 # observancia general que se podrán emitir', Ley para el Gobierno y
 # Administración de los Municipios, art. 297) es epígrafe, no un párrafo del
 # artículo anterior.
-PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO)
+# La tabla de municipios y cabeceras (Ley para el Gobierno y Administración de
+# los Municipios, art. 10) no tiene bordes; en la fila 11 las dos celdas dicen
+# lo mismo y envuelven igual, y salen intercaladas por renglones.
+PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO,
+                          Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA)
 _LEYES = "https://www.congresogto.gob.mx/leyes"
 _CODIGOS = "https://www.congresogto.gob.mx/codigos"
 

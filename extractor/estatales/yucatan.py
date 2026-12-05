@@ -51,6 +51,16 @@ def _rotulo_con_letra_separada(texto: str) -> str:
     return _NUMERO_PEGADO_RE.sub(r"\1 \2", texto)
 
 
+# Un glifo '¬' (la marca de guion opcional de Word) pegado al '.-' del rótulo
+# ('Artículo 120.-¬ Las prestaciones…', Ley de los Trabajadores al Servicio del
+# Estado y Municipios): no es texto de la ley.
+_GLIFO_TRAS_ROTULO_RE = re.compile(r"(?m)^((?:Art[íi]culo|ARTÍCULO)\s+\d+[^\n]{0,12}?\.-)[ \t]*¬[ \t]*")
+
+
+def _sin_glifo_tras_rotulo(texto: str) -> str:
+    return _GLIFO_TRAS_ROTULO_RE.sub(r"\1 ", texto)
+
+
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEADO_DE_LA_LEY,
                           Rasgo.EPIGRAFE_TRAS_COMILLA_DE_CIERRE,
                           Rasgo.EPIGRAFE_PARTIDO_TRAS_PARTICULA,
@@ -111,7 +121,8 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.INTERLINEA
                           Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS,
                           Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION,
                           pre_texto=(_texto_pegado_al_epigrafe,
-                                     _rotulo_con_letra_separada))
+                                     _rotulo_con_letra_separada,
+                                     _sin_glifo_tras_rotulo))
 
 # La Ley de Asentamientos Humanos no deja siempre el espacio de un párrafo entre
 # dos párrafos: el renglón corto que cierra la oración ('…a través de la' /

@@ -576,6 +576,17 @@ def perfil_de(doc: Documento) -> Perfil:
     return perfil_de_ley(doc.clave)
 
 
+# Fila numerada de dos celdas iguales que envuelven en el mismo punto: cada
+# renglón trae la misma porción dos veces ('11. A A' / 'B B'). Solo si los dos
+# renglones son exactamente dos mitades repetidas.
+_FILA_CELDAS_IGUALES_RE = re.compile(
+    r"(?m)^(\d{1,3}\.[ \t]+)(\S[^\n]*?)[ \t]+\2[ \t]*\n(?!\d{1,3}\.\s)(\S[^\n]*?)[ \t]+\3[ \t]*$")
+
+
+def _fila_de_celdas_iguales(texto: str) -> str:
+    return _FILA_CELDAS_IGUALES_RE.sub(r"\1\2 \3 \2 \3", texto)
+
+
 def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) -> str:
     """Texto completo sin encabezados/pies, a partir del texto crudo por página.
     Con `formulas`, cada fórmula ilegible se sustituye por su marca."""
@@ -601,6 +612,8 @@ def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) 
     if perfil.lee(Rasgo.ROTULO_SIN_PALABRA_TRAS_NOTA) and doc.notas_previas:
         previas = re.compile(doc.notas_previas)
         limpias = (_rotulo_sin_palabra_tras_nota(t, previas) for t in limpias)
+    if perfil.lee(Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA):
+        limpias = (_fila_de_celdas_iguales(t) for t in limpias)
     if not formulas:
         return "\n".join(limpias)
     # Se detecta sobre el texto ya unido: una fórmula que cruza el salto de
