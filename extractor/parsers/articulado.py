@@ -990,6 +990,8 @@ def _ancho_primera_palabra(chars: list[dict]) -> float | None:
 _MIN_RENGLON_RESINCRONIZA = 40
 _SANGRIA_PARRAFO = 15            # pt de sangría que abren un párrafo
 _VENTANA_RESINCRONIZA = 400
+_SANGRIA_PEF = 10                # pt sobre el margen izquierdo: abre párrafo (PEF);
+_SANGRIA_PEF_MAX = 20            # más allá es texto centrado (encabezados)
 _ROTULO_ABREV_CLAVE_RE = re.compile(r"^Art(?:[íi]culo|\.)\s*(?=\d)")
 
 
@@ -1021,16 +1023,29 @@ def _interlineado(paginas: list[list[dict]]) -> float | None:
 
 def cortes_geometricos(paginas: list[list[dict]], texto: str,
                        paso: float | None = None,
-                       perfil: Perfil | None = None) -> dict[tuple[str, str], bool]:
+                       perfil: Perfil | None = None,
+                       sangria_abre: bool = False) -> dict[tuple[str, str], bool]:
     """(renglón, renglón siguiente) del texto limpio → True si el PDF abre ahí
     un párrafo, False si el primero sigue en el segundo. Solo los pares que la
     geometría decide; un par que aparece dos veces con decisiones distintas se
     descarta. Cada renglón del texto se busca, en orden, entre los renglones de
     las páginas (los encabezados y pies quitados no tienen pareja). `paso`, si
-    se da, es el interlineado; si no, se mide en todas las páginas."""
+    se da, es el interlineado; si no, se mide en todas las páginas.
+
+    `sangria_abre` (el Presupuesto de Egresos, ver `usa_cortes_geometricos`):
+    todo párrafo abre con sangría y los demás renglones van al margen
+    izquierdo. El interlineado cambia de una página a otra (11 o 12.3 puntos) y
+    el espacio entre párrafos (14 a 17) no siempre llega a 1.5 veces el menor,
+    ni siquiera a 1.3: un renglón con la sangría abre párrafo ('…eficacia de
+    los recursos públicos, y' / 'ñ) Se promoverá…'; '…en el Anexo 6.E, de
+    este Decreto.' / 'Las previsiones necesarias…')."""
     paso = paso or _interlineado(paginas)
     if not paso:
         return {}
+    izquierdo = None
+    if sangria_abre:
+        inicios = Counter(round(r["x0"]) for p in paginas for r in p)
+        izquierdo = inicios.most_common(1)[0][0] if inicios else None
     lee = perfil.lee if perfil is not None else (lambda _rasgo: False)
     crudos = [(n, k, r) for n, p in enumerate(paginas) for k, r in enumerate(p)]
     claves = [_clave_renglon(r["texto"]) for _, _, r in crudos]
@@ -1079,6 +1094,13 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
             if kb != ka + 1:
                 return None
             salto = rb["top"] - ra["top"]
+            # El Presupuesto (`sangria_abre`): el renglón con la sangría de
+            # párrafo abre uno, haya o no más espacio que entre renglones.
+            if (izquierdo is not None and salto > 0
+                    and _SANGRIA_PEF <= rb["x0"] - izquierdo <= _SANGRIA_PEF_MAX
+                    and ra["x0"] - izquierdo > -2
+                    and not _ACABA_EN_PARTICULA_RE.search(ra["texto"])):
+                return True
             if salto >= _INTERLINEADO_PARRAFO * paso:
                 # Una fórmula en imagen dentro del renglón (el símbolo de una
                 # variable) lo agranda: el renglón que llega al margen sin cerrar
@@ -1724,6 +1746,23 @@ def _rotulo_con_comas_antes_de_articulo(s: str, anterior: str, lineas: list[str]
                 and len(resto) > 1 and ART.match(resto[1]))
 
 
+# El Presupuesto de Egresos de la Federación ('PEF_2027.pdf') no es una
+# compilación de la Cámara sino el decreto tal como sale en el DOF: renglones
+# largos y justificados, párrafos sin sangría separados solo por espacio. Un
+# renglón que llega al margen terminando en punto ('…y en este Presupuesto de
+# Egresos.' / 'Para el caso de la información financiera…') sigue en el
+# siguiente, y la cita partida ('…se incluye en el Anexo' / '5.A, de este
+# Decreto…'; '…artículos 7 y 12, inciso' / 'a), de la Ley…') no abre fracción
+# ni inciso. Como en las leyes estatales, sus cortes de párrafo los decide la
+# geometría del PDF; las demás leyes federales no la usan.
+_CORTES_GEOMETRICOS_FEDERAL_RE = re.compile(r"^pef-\d{4}$")
+
+
+def usa_cortes_geometricos(doc: Documento) -> bool:
+    """¿Los cortes de párrafo de `doc` los decide la geometría de su PDF?"""
+    return bool(doc.medio) or bool(_CORTES_GEOMETRICOS_FEDERAL_RE.match(doc.clave))
+
+
 def parse(pdf_path: str, doc: Documento) -> list[Unidad]:
     """Parsea el PDF de una ley/código/reglamento y devuelve sus unidades. En
     una ley estatal, cada unidad lleva los cortes de párrafo que dice la
@@ -1733,6 +1772,17 @@ def parse(pdf_path: str, doc: Documento) -> list[Unidad]:
         texto, cortes = texto_y_cortes(pdf_path, doc)
     else:
         texto = texto_limpio(pdf_path, doc)
+        if usa_cortes_geometricos(doc):
+            # Tras el decreto vienen los anexos, tablas de interlineado cerrado
+            # que son la mayoría de los renglones: el interlineado se mide solo
+            # en las páginas del articulado.
+            with pdfplumber.open(pdf_path) as pdf:
+                paginas = [page.extract_text() or "" for page in pdf.pages]
+                geometria = _renglones_con_geometria(pdf)
+            perfil = perfil_de(doc)
+            paso = _interlineado_de_la_ley(paginas, geometria, texto, perfil)
+            cortes = (cortes_geometricos(geometria, texto, paso, perfil, sangria_abre=True)
+                      if paso else {})
     unidades = parse_texto(texto, huecos=doc.huecos, perfil=perfil_de(doc),
                            epigrafe_max=EPIGRAFE_MAX_ESTATAL if doc.medio else None,
                            notas=re.compile(doc.notas) if doc.notas else None,
