@@ -614,6 +614,9 @@ def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) 
         limpias = (_rotulo_sin_palabra_tras_nota(t, previas) for t in limpias)
     if perfil.lee(Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA):
         limpias = (_fila_de_celdas_iguales(t) for t in limpias)
+    # Los pasos de página propios del estado (ver `Perfil.pre_paginas`).
+    for paso in perfil.pre_paginas:
+        limpias = paso(list(limpias))
     if not formulas:
         return "\n".join(limpias)
     # Se detecta sobre el texto ya unido: una fórmula que cruza el salto de
@@ -1107,7 +1110,12 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                 # la oración y sigue en minúscula es el mismo párrafo.
                 if (ra.get("justificada") and _sin_sitio(ra, rb)
                         and not _CIERRA_RE.search(ra["texto"])
-                        and re.match(r"[a-záéíóúüñ]{2,}\s", rb["texto"])
+                        and (re.match(r"[a-záéíóúüñ]{2,}\s", rb["texto"])
+                             # Puebla (`Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA`):
+                             # también si sigue con 'a', 'y', 'o', 'e' o 'u' ('…a
+                             # los que se destine' / 'a los internos…').
+                             or (lee(Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA)
+                                 and re.match(r"[aeouy]\s+[a-záéíóúüñ]{2,}", rb["texto"])))
                         and not re.match(r"[a-zñ]{1,4}[.)]\s", rb["texto"])
                         and salto < 2 * paso):
                     return False
@@ -2365,6 +2373,12 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
     def es_nota_bloque(s: str) -> bool:
         return _es_nota_de_bloque(s) or (notas is not None and bool(notas.match(s)))
 
+    def nota_cerrada(s: str) -> bool:
+        # Puebla (`Rasgo.NOTA_CERRADA_CON_FECHA`): la nota que acaba en su fecha
+        # ('… el 05/dic/2003') también cerró.
+        return s.endswith((".", ")")) or (lee(Rasgo.NOTA_CERRADA_CON_FECHA)
+                                           and bool(_FECHA_FINAL_RE.search(s)))
+
     def flush(u: Unidad | None) -> None:
         if u is not None:
             u.cuerpo = u.cuerpo.strip()
@@ -2419,7 +2433,7 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                 return True
             # El renglón que sigue a una nota sin cerrar es parte de la nota.
             sigue_nota = en_nota
-            en_nota = estatal and (es_nota_bloque(s) or sigue_nota) and not s.endswith((".", ")"))
+            en_nota = estatal and (es_nota_bloque(s) or sigue_nota) and not nota_cerrada(s)
             if sigue_nota:
                 continue
             if solo_estructura and not (
@@ -2764,7 +2778,7 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             continue
 
         if (lee(Rasgo.NOTA_SIGUE_EN_BLOQUE) and en_bloque and nota_previa and stripped
-                and not nota_previa.endswith((".", ")"))
+                and not nota_cerrada(nota_previa)
                 and not abre_articulo(stripped, i)
                 # Veracruz: 'Se deroga' (del capítulo) y la nota previa del
                 # artículo debajo, entera en su renglón: no es la misma nota.
@@ -2809,7 +2823,7 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                 nota_previa = stripped
                 continue
             if nota_previa and (stripped[:1].islower()
-                                or not nota_previa.endswith((".", ")"))):
+                                or not nota_cerrada(nota_previa)):
                 nota_previa = stripped                      # la nota sigue en otra línea
                 continue
             nota_previa = False

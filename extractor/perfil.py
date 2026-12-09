@@ -135,6 +135,18 @@ class Rasgo(Enum):
     # Dolores Hidalgo Cuna de la' / 'Independencia Nacional Independencia
     # Nacional'): sale intercalada por renglones; se lee celda por celda.
     FILA_DE_CELDAS_IGUALES_ENVUELTA = "fila-de-celdas-iguales-envuelta"
+    # --- notas al pie (Puebla) ----------------------------------------------
+    # La nota de reforma sin punto final que termina en su fecha ('485 Fracción
+    # reformada el 05/dic/2003') está completa: el renglón que sigue ('III.-
+    # Coadyuvar con…') no es parte de ella. Sin esto, la nota «abierta» se
+    # comía el resto del artículo hasta el siguiente.
+    NOTA_CERRADA_CON_FECHA = "nota-cerrada-con-fecha"
+    # Un renglón justificado que no cierra la oración, sin sitio para la
+    # palabra siguiente y con más espacio del normal debajo, sigue en el
+    # siguiente también cuando éste empieza con una palabra de una letra ('…a
+    # los que se destine' / 'a los internos en función…'), no solo con una de
+    # dos o más.
+    SIGUE_CON_PALABRA_DE_UNA_LETRA = "sigue-con-palabra-de-una-letra"
 
 
 @dataclass(frozen=True)
@@ -146,9 +158,16 @@ class Perfil:
     # Pasos propios de la fuente sobre el texto ya limpio, antes de segmentar:
     # cada uno recibe el texto y lo devuelve. Viven en el módulo del estado.
     pre_texto: tuple[Callable[[str], str], ...] = ()
+    # Pasos propios de la fuente sobre las páginas ya limpias (sin encabezados
+    # ni números de página), dentro de `articulado.limpiar_paginas`: cada uno
+    # recibe la lista de páginas y la devuelve. A diferencia de `pre_texto`, su
+    # resultado es también el texto contra el que `verificar.cobertura`
+    # comprueba la extracción: sirve para reordenar renglones (una nota al pie
+    # que el PDF deja a media oración), no para quitar ni cambiar texto.
+    pre_paginas: tuple[Callable[[list[str]], list[str]], ...] = ()
 
     def __post_init__(self) -> None:
-        if (self.rasgos or self.pre_texto) and not self.estatal:
+        if (self.rasgos or self.pre_texto or self.pre_paginas) and not self.estatal:
             raise ValueError("solo un perfil estatal lleva rasgos o pasos propios")
         ajenos = [r for r in self.rasgos if not isinstance(r, Rasgo)]
         if ajenos:
@@ -157,10 +176,12 @@ class Perfil:
     def lee(self, rasgo: Rasgo) -> bool:
         return rasgo in self.rasgos
 
-    def con(self, *rasgos: Rasgo, pre_texto: tuple[Callable[[str], str], ...] = ()) -> "Perfil":
+    def con(self, *rasgos: Rasgo, pre_texto: tuple[Callable[[str], str], ...] = (),
+            pre_paginas: tuple[Callable[[list[str]], list[str]], ...] = ()) -> "Perfil":
         """Este perfil más unos rasgos y pasos propios."""
         return replace(self, rasgos=self.rasgos | frozenset(rasgos),
-                       pre_texto=self.pre_texto + tuple(pre_texto))
+                       pre_texto=self.pre_texto + tuple(pre_texto),
+                       pre_paginas=self.pre_paginas + tuple(pre_paginas))
 
 
 FEDERAL = Perfil()

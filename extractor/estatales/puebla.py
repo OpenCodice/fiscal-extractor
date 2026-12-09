@@ -25,10 +25,14 @@ _BUSCAR = "https://ojp.puebla.gob.mx/legislacion-del-estado/itemlist/search?sear
 # el 28/mar/2016.', '4 Articulo reformado el 27/dic/1994 y derogado el
 # 29/dic/2017' (a veces sin acento ni punto final).
 _PARTE = (r"(?:Art[íi]culos?|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartados?|Denominaci[óo]n|"
-          r"Cap[íi]tulos?|T[íi]tulos?|Secci[óo]n(?:es)?|Libros?|Ep[íi]grafe|Letras?|Numerales?|"
-          r"Rubro|Transitorios?|Disposici[óo]n|Nombre|Base|Texto)")
-NOTAS = (r"^\d{1,4}\s+" + _PARTE + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
-         r"(?:(?:reformad|adicionad|derogad|modificad|fe\s+de\s+erratas)[oa]s?)\b[^\n]*$")
+          r"Cap[íi]tulos?|T[íi]tulos?|Secci[óo]n(?:es)?|Libros?|Ep[íi]grafe|Letras?|Numeral(?:es)?|"
+          r"Rubro|Transitorios?|Disposici[óo]n|Nombre|Base|Texto|Ac[áa]pite|Punto)")
+# El PDF trae también el número pegado ('429Párrafo reformado…'), el ordinal del
+# párrafo ('482 Tercer párrafo derogado…') y erratas en el verbo ('reformad0',
+# 'reformad1', 'rformado', 'adicionando').
+_PARRAFO_ORDINAL = r"(?:Primer|Segundo|Tercer|Cuarto|Quinto|Sexto|[ÚU]ltimo)\s+p[áa]rrafo"
+NOTAS = (r"^\d{1,4}\s*(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
+         r"(?:(?:re?formad|adicionad|derogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$")
 
 _MARCA_FINAL_RE = re.compile(r"[.;:]\s+\d{1,4}$")
 
@@ -44,6 +48,70 @@ def _corte_tras_marca_de_nota(texto: str) -> str:
         if (_MARCA_FINAL_RE.search(ln.rstrip()) and k + 1 < len(lineas)
                 and lineas[k + 1].strip() and lineas[k + 1].strip()[:1].isupper()):
             salida.append("")
+    return "\n".join(salida)
+
+
+_MARCA_PEGADA_RE = re.compile(r"[.;:](\d{1,4})$")
+# Hasta dónde se busca la nota de una marca pegada: su página, o el final del
+# artículo si `_notas_al_pie_tras_el_parrafo` la llevó ahí.
+_ALCANCE_DE_LA_MARCA = 400
+
+
+def _corte_tras_marca_pegada(texto: str) -> str:
+    """Lo mismo que `_corte_tras_marca_de_nota` cuando la marca va pegada al
+    signo ('…cargos públicos del mismo tipo.18' / 'Se entenderá que…'): un
+    renglón que cierra con oración y la marca de una nota al pie termina el
+    párrafo si el siguiente abre con mayúscula. Solo si hay, más adelante, una
+    nota con ese número; si no, el número es texto."""
+    lineas = texto.split("\n")
+    salida = []
+    for k, ln in enumerate(lineas):
+        salida.append(ln)
+        m = _MARCA_PEGADA_RE.search(ln.rstrip())
+        if not (m and k + 1 < len(lineas) and lineas[k + 1].strip()[:1].isupper()):
+            continue
+        for x in lineas[k + 1:k + 1 + _ALCANCE_DE_LA_MARCA]:
+            n = _INICIO_NOTA_RE.match(x.strip())
+            if n and n[1] == m[1] and _DICE_REFORMA_RE.search(x.strip()[n.end():]):
+                salida.append("")
+                break
+    return "\n".join(salida)
+
+
+_VERBO_DE_NOTA_RE = re.compile(r"\b(?:reformad|adicionad|derogad|recorrid)[oa]s?\b")
+_FECHA_DE_NOTA_RE = re.compile(r"\d{1,2}\s*/\s*[A-Za-z]{3}\s*/\s*\d{4}|\bde\s+(?:1[89]|20)\d\d\b")
+
+
+def _sigue_la_nota(nota: str, sig: str) -> bool:
+    """¿El renglón `sig` es la continuación de la nota `nota`? Lo es, si lleva
+    una fecha, cuando la nota no cerró ('… el 22/ago/2015 y el' / '29/jul/2020.')
+    o cuando cerró en una fecha y lo que sigue es otra fecha suya en minúscula
+    ('… el 31/dic/2014' / 'y el 6/dic/2019.'); sin fecha, solo el remate corto
+    que dice la reforma ('fue reformado su primer párrafo.'). Nunca el renglón
+    que abre otra nota, un artículo, un encabezado o una fracción."""
+    nota, sig = nota.strip(), sig.strip()
+    if not sig or len(sig) > 130 or _INICIO_NOTA_RE.match(sig) or _ABRE_ESTRUCTURA_RE.match(sig):
+        return False
+    # Sin fecha, solo el remate corto de la nota ('fue reformado su primer párrafo.').
+    if not _FECHA_DE_NOTA_RE.search(sig):
+        return bool(len(sig) <= 60 and re.match(r"[a-záéíóúñ]", sig) and sig.endswith(".")
+                    and _VERBO_DE_NOTA_RE.search(sig))
+    if not _NOTA_COMPLETA_RE.search(nota):
+        return True
+    return bool(re.match(r"[a-záéíóúñ]|\d{1,2}\s*/\s*[A-Za-z]{3}", sig))
+
+
+def _nota_en_un_renglon(texto: str) -> str:
+    """La nota al pie que envuelve a otro renglón ('101 Párrafo reformado … el
+    31/dic/2014' / 'y el 6/dic/2019.') queda en uno solo: si no, su segunda parte
+    salía como un párrafo del artículo, fuera de la nota."""
+    notas = re.compile(NOTAS)
+    salida: list[str] = []
+    for ln in texto.split("\n"):
+        if salida and notas.match(salida[-1].strip()) and _sigue_la_nota(salida[-1], ln):
+            salida[-1] = salida[-1].rstrip() + " " + ln.strip()
+            continue
+        salida.append(ln)
     return "\n".join(salida)
 
 
@@ -159,10 +227,265 @@ def _encabezados_con_marca(texto: str) -> str:
     return "\n".join(salida)
 
 
+class _Renglon(str):
+    """Un renglón con la página de la que sale (`pagina`) y si un paso de
+    página lo movió de su lugar (`movido`)."""
+    pagina = 0
+    movido = False
+
+
+def _movido(renglon: str) -> "_Renglon":
+    r = _Renglon(renglon)
+    r.pagina = getattr(renglon, "pagina", 0)
+    r.movido = True
+    return r
+
+
+def _por_renglones(paso):
+    """Un paso de `pre_paginas` a partir de uno sobre la lista de renglones de
+    toda la ley (una nota al pie se mueve a otra página). Un renglón movido
+    queda en la página del renglón que le precede."""
+    def sobre_paginas(paginas: list[str]) -> list[str]:
+        renglones = []
+        for n, t in enumerate(paginas):
+            for ln in t.split("\n"):
+                r = _Renglon(ln)
+                r.pagina = n
+                renglones.append(r)
+        salida: list[list[str]] = [[] for _ in paginas]
+        pagina = 0
+        for r in paso(renglones):
+            if not getattr(r, "movido", False):
+                pagina = r.pagina
+            salida[pagina].append(str(r))
+        return ["\n".join(x) for x in salida]
+    sobre_paginas.__name__ = paso.__name__
+    return sobre_paginas
+
+
+# Una nota al pie: su número (el que sigue al de la nota anterior, a veces sin
+# espacio: '346Párrafo adicionado…') y un texto con fecha o con la reforma.
+_INICIO_NOTA_RE = re.compile(r"(\d{1,4})\s*(?=[A-ZÁÉÍÓÚ“\"])")
+_DICE_REFORMA_RE = re.compile(
+    r"(?i)\b(?:1[89]\d\d|20\d\d)\b|/[a-z]{3}/|reformad|adicionad|derogad|modificad|decreto|reforma")
+# Una nota completa termina en punto, comilla o paréntesis, o en la fecha
+# ('… el 17/jun/2011'); si no ('… el 22/ago/2015 y el'), sigue en el renglón
+# siguiente ('29/jul/2020.').
+_NOTA_COMPLETA_RE = re.compile(r"(?:[.”\")]|\b(?:1[89]\d\d|20\d\d))\s*$")
+_CIERRA_RENGLON_RE = re.compile(r"[.;:)”\"]\s*\d{0,4}$")
+_ABRE_ESTRUCTURA_RE = re.compile(
+    r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d|(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
+    r"Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n|TRANSITORIOS?|Transitorios?)\b|"
+    r"[IVXLCDM]+\s*[.)\-]|[a-zñ]\)|\d{1,3}\s*[.)]\s")
+
+
+def _notas_al_pie_tras_el_parrafo(lineas: list) -> list:
+    """Las notas de reforma son notas al pie, al fondo de la página. Cuando un
+    párrafo sigue en la página siguiente ('…a quienes sean acusados' / notas 7,
+    8 y 9 / 'después de haber cumplido la edad penal…'), el texto las deja entre
+    las dos partes y el párrafo quedaba partido. Ahí las notas pasan a donde
+    termina con certeza ese párrafo: antes del siguiente rótulo, encabezado,
+    fracción o bloque de notas, si el renglón anterior cierra oración; si no, al
+    final del artículo. Una nota que envuelve ('… el 22/ago/2015 y el' /
+    '29/jul/2020.') se mueve entera. Las notas se reconocen por su número, que
+    sigue al de la anterior en toda la ley."""
+    notas = re.compile(NOTAS)
+    salida: list[str] = []
+    pendientes: list[str] = []
+    siguiente = None  # número de la próxima nota
+
+    def inicio_de_nota(s: str) -> bool:
+        m = _INICIO_NOTA_RE.match(s)
+        if not m:
+            return False
+        n = int(m[1])
+        if siguiente is not None and n == siguiente and _DICE_REFORMA_RE.search(s[m.end():]):
+            return True
+        # La primera nota, o una tras un número que no se reconoció: la forma estricta.
+        return bool(notas.match(s)) and (siguiente is None or siguiente < n <= siguiente + 3)
+
+    def ultimo_texto() -> str:
+        return next((x.strip() for x in reversed(salida) if x.strip()), "")
+
+    i = 0
+    while i < len(lineas):
+        s = lineas[i].strip()
+        if not inicio_de_nota(s):
+            if pendientes and _ABRE_ESTRUCTURA_RE.match(s) and _CIERRA_RENGLON_RE.search(ultimo_texto()):
+                salida += pendientes
+                pendientes = []
+            elif pendientes and re.match(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d", s):
+                salida += pendientes
+                pendientes = []
+            salida.append(lineas[i])
+            i += 1
+            continue
+        # El bloque de notas: cada nota con los renglones en que envuelve.
+        bloque: list[str] = []
+        while i < len(lineas) and inicio_de_nota(lineas[i].strip()):
+            siguiente = int(_INICIO_NOTA_RE.match(lineas[i].strip())[1]) + 1
+            bloque.append(lineas[i])
+            i += 1
+            while (i < len(lineas) and lineas[i].strip()
+                   and not inicio_de_nota(lineas[i].strip())
+                   and (_sigue_la_nota(bloque[-1], lineas[i])
+                        or (not _NOTA_COMPLETA_RE.search(bloque[-1])
+                            and not _ABRE_ESTRUCTURA_RE.match(lineas[i].strip())))):
+                bloque.append(lineas[i])
+                i += 1
+        antes = ultimo_texto()
+        despues = lineas[i].strip() if i < len(lineas) else ""
+        parte = (antes and despues and not _CIERRA_RENGLON_RE.search(antes)
+                 and not _ABRE_ESTRUCTURA_RE.match(despues) and not inicio_de_nota(despues))
+        if parte:
+            pendientes += [_movido(x) for x in bloque]
+        else:
+            salida += pendientes + bloque
+            pendientes = []
+    return salida + pendientes
+
+
+_NOTA_DE_ENCABEZADO_RE = re.compile(
+    r"(?P<n>\d{1,4})\s*(?:Denominaci[óo]n|Cap[íi]tulo|T[íi]tulo|Secci[óo]n|Libro)\b.*?"
+    r"\b(?:reformad|adicionad|derogad)")
+_ENCABEZADO_O_ROTULO_RE = re.compile(
+    r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d|(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
+    r"Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\b")
+_ENCABEZADO_RE = re.compile(r"(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
+                            r"Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\s+\S")
+# Hasta dónde se busca hacia atrás el encabezado de una nota: su misma página.
+_ALCANCE_DEL_ENCABEZADO = 80
+
+
+def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
+    """La nota al pie de un encabezado ('133 Denominación reformada el
+    04/feb/2011') va al fondo de la página, dentro del texto del artículo que
+    sigue al encabezado, y quedaba entre sus párrafos. Su marca está al final
+    del nombre del encabezado ('Sección Segunda' / 'Organización 133' /
+    'ARTÍCULO 224'): la nota pasa justo tras ese renglón, con la estructura,
+    si en lo que va de su página hay un renglón así (que termina en letra y la
+    marca, y tras el cual sigue otro encabezado o el rótulo de un artículo)."""
+    salida: list[str] = []
+    i = 0
+    while i < len(lineas):
+        s = lineas[i].strip()
+        m = _NOTA_DE_ENCABEZADO_RE.match(s)
+        if not m:
+            salida.append(lineas[i])
+            i += 1
+            continue
+        nota = [lineas[i]]
+        i += 1
+        while (i < len(lineas) and lineas[i].strip() and not _NOTA_COMPLETA_RE.search(nota[-1])
+               and not _INICIO_NOTA_RE.match(lineas[i].strip())
+               and not _ABRE_ESTRUCTURA_RE.match(lineas[i].strip())):
+            nota.append(lineas[i])
+            i += 1
+        marca = re.compile(rf"\D*[^\W\d_]\.?\s*{m['n']}")
+        destino = None
+        for k in range(len(salida) - 1, max(-1, len(salida) - 1 - _ALCANCE_DEL_ENCABEZADO), -1):
+            if not marca.fullmatch(salida[k].strip()) or _ROTULO_SOLO_RE.match(salida[k].strip()):
+                continue
+            sig = next((x.strip() for x in salida[k + 1:] if x.strip()), "")
+            if _ENCABEZADO_O_ROTULO_RE.match(sig) or _NOTA_DE_ENCABEZADO_RE.match(sig):
+                destino = k + 1
+            elif _ENCABEZADO_RE.match(salida[k].strip()):
+                # La marca va en el rótulo ('CAPÍTULO IV 212' / 'DE LOS FRENTES'):
+                # la nota, tras el nombre (hasta 3 renglones) que desemboca en otro
+                # encabezado o en el artículo.
+                fin = k + 1
+                while (fin < len(salida) and fin - k <= 3 and salida[fin].strip()
+                       and not _ENCABEZADO_O_ROTULO_RE.match(salida[fin].strip())
+                       and not _INICIO_NOTA_RE.match(salida[fin].strip())):
+                    fin += 1
+                if fin < len(salida) and (_ENCABEZADO_O_ROTULO_RE.match(salida[fin].strip())
+                                          or _NOTA_DE_ENCABEZADO_RE.match(salida[fin].strip())):
+                    destino = fin
+            break
+        if destino is None:
+            salida += nota
+        else:
+            # Tras las notas de encabezado que ya tenga ese renglón.
+            while destino < len(salida) and _NOTA_DE_ENCABEZADO_RE.match(salida[destino].strip()):
+                destino += 1
+                while (destino < len(salida) and salida[destino].strip()
+                       and not _ENCABEZADO_O_ROTULO_RE.match(salida[destino].strip())
+                       and not _NOTA_DE_ENCABEZADO_RE.match(salida[destino].strip())
+                       and not _NOTA_COMPLETA_RE.search(salida[destino - 1])):
+                    destino += 1
+            salida[destino:destino] = [_movido(x) for x in nota]
+    return salida
+
+
+_SUFIJO = (r"(?:Bis|Ter|Qu[aá]ter|Quinquies|Sexies|Septies|Octies|Nonies|Decies|"
+           r"BIS|TER|QU[AÁ]TER|QUINQUIES|SEXIES|SEPTIES|OCTIES|NONIES|DECIES)")
+_ROTULO_SOLO_RE = re.compile(
+    r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d+(?:-[A-Z])?(?:\s+" + _SUFIJO + r")?\.?")
+# La marca pegada al rótulo que `_marca_de_nota_en_el_rotulo` no separa: tras
+# un espacio ('Artículo 31 15') o tras la letra del artículo ('Artículo 8-A22',
+# 'ARTICULO 38-E197', 'Artículo 24 A122 En el caso…').
+_ROTULO_CON_MARCA_RE = re.compile(
+    r"(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+\d+(?:[-\s][A-Z](?=\d)|(?:-[A-Z])?(?:\s+" + _SUFIJO + r")?\.?\s+))"
+    r"(?P<marca>\d{1,4})(?P<resto>\s+[A-ZÁÉÍÓÚ].*)?")
+_MARCA_SOLA_RE = re.compile(r"(?P<marca>\d{1,4})(?P<resto>\s+[A-ZÁÉÍÓÚ].*)?")
+# Hasta dónde se busca la nota de la marca: su misma página o la siguiente.
+_ALCANCE_DE_LA_NOTA = 120
+
+
+def _sin_marca_tras_el_rotulo(texto: str) -> str:
+    """La marca de la nota al pie que anota el artículo va pegada a su rótulo
+    ('Artículo 34.16', 'Artículo 31 15', 'Artículo 8-A22'). No es texto del
+    artículo: quedaba como un párrafo suelto ('16'), al frente de su primer
+    párrafo ('10 Las partes en el primer escrito…') o, tras la letra, el rótulo
+    no se reconocía y el artículo quedaba dentro del anterior. La marca se
+    quita del rótulo y del renglón que le sigue si su nota (un renglón que
+    abre con ese número y dice la reforma) está en las páginas que siguen; la
+    nota se conserva."""
+    lineas = texto.split("\n")
+
+    def es_su_nota(marca: str, desde: int) -> bool:
+        for ln in lineas[desde:desde + _ALCANCE_DE_LA_NOTA]:
+            s = ln.strip()
+            if s.startswith(marca):
+                m = _INICIO_NOTA_RE.match(s)
+                if m and m[1] == marca and _DICE_REFORMA_RE.search(s[m.end():]):
+                    return True
+        return False
+
+    salida: list[str] = []
+    rotulo_previo = False
+    for k, ln in enumerate(lineas):
+        s = ln.strip()
+        m = _ROTULO_CON_MARCA_RE.fullmatch(s)
+        if m and es_su_nota(m["marca"], k + 1):
+            # 'Artículo 24 A122': el rótulo con la letra tras un espacio es el del
+            # artículo 24-A, como lo escribe la ley en los demás ('Artículo 8-A22').
+            salida.append(re.sub(r"(\d)\s+([A-Z])$", r"\1-\2", m["rot"].rstrip()))
+            if m["resto"]:
+                salida.append(m["resto"].strip())
+            rotulo_previo = not m["resto"]
+            continue
+        if rotulo_previo:
+            m = _MARCA_SOLA_RE.fullmatch(s)
+            if m and es_su_nota(m["marca"], k + 1):
+                if m["resto"]:
+                    salida.append(m["resto"].strip())
+                rotulo_previo = False
+                continue
+        rotulo_previo = bool(_ROTULO_SOLO_RE.fullmatch(s))
+        salida.append(ln)
+    return "\n".join(salida)
+
+
 # Cada PDF abre con la portada, una tabla de reformas y un índice de la ley
 # ('ARTÍCULO 13 ........ 20'): la ley empieza en el primer artículo con texto.
-PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1,
-                          pre_texto=(_desde_el_primer_articulo, _encabezados_con_marca, _membrete_antes_de_transitorios, _marca_de_nota_en_el_rotulo, _corte_tras_marca_de_nota))
+PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRADA_CON_FECHA,
+                          Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA,
+                          pre_paginas=(_por_renglones(_notas_al_pie_tras_el_parrafo),
+                                       _por_renglones(_nota_de_encabezado_con_su_encabezado)),
+                          pre_texto=(_desde_el_primer_articulo, _nota_en_un_renglon, _encabezados_con_marca, _membrete_antes_de_transitorios,
+                                     _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
+                                     _corte_tras_marca_de_nota, _corte_tras_marca_pegada))
 
 
 def _pue(nombre: str, sigla: str, busqueda: str, archivo: str, **kw) -> object:
