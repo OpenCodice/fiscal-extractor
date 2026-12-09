@@ -98,13 +98,15 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 # letra sin guion ('Artículo 132G.'), el numeral tras punto o pegado al ordinal
 # ('Artículo 176-Bis. 3.', 'Artículo 176-Ter2.'), los ordinales latinos más
 # allá de Quinquies y sus erratas ('323 Sextus', '135 Quitus', '356 CUARTER',
-# '152 Quinques', '1081 SEPTENDECIES', '1081 VIDECIES' del Código Civil de Veracruz).
+# '152 Quinques', '1081 SEPTENDECIES', '1081 VIDECIES' del Código Civil de Veracruz;
+# '223 Septiedecies', '223 Vicies', '223 Unvicies', '223 Duovicies' de la Ley
+# Orgánica Municipal de Puebla).
 # Es otra regex para no cambiar la lectura de las leyes federales. El paréntesis
 # que sigue al rótulo ('Artículo 58 (Derogado)') es del texto.
 ORDINALES_ESTATAL = (ORDINALES + "|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
                      "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Septendecies|Octodecies|Quinques|"
-                     "Videcies|Septendecim")
+                     "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Vicies")
 ARTICULO_ESTATAL_RE = re.compile(
     r"^[\"“]?(?:Art[íi]culo|ART[IÍ]CULO|\(SIC\)(?=\s+\d+\s+[A-ZÁÉÍÓÚÑ]+\s*\.-)|Art(?=\.\s*\d+(?:\s+[A-Za-z]+)?\.(?:\s|$)|\.\s*\d+\s+\((?:DEROGAD|Derogad)|\.\s*\d+\.-\s?\(\s?(?:DEROGAD|Derogad))|(?:Art[íi]culos|ART[IÍ]CULOS)(?=\s+\d+\s*[oº°]?\.-?\s))\.?\s+(\d{1,3}(?:,\d{3})+|\d+)\s*(?:/[oº°]|[oº°])?\.?"  # "Artículo"/"ARTÍCULO" + número ('2/o' de la Ley Orgánica del Ejército)
 

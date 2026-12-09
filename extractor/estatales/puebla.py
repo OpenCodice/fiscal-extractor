@@ -381,7 +381,7 @@ def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
                and not _ABRE_ESTRUCTURA_RE.match(lineas[i].strip())):
             nota.append(lineas[i])
             i += 1
-        marca = re.compile(rf"\D*[^\W\d_]\.?\s*{m['n']}")
+        marca = re.compile(rf"\D*[^\W\d_][.”\"]?\s*{m['n']}")
         destino = None
         for k in range(len(salida) - 1, max(-1, len(salida) - 1 - _ALCANCE_DEL_ENCABEZADO), -1):
             if not marca.fullmatch(salida[k].strip()) or _ROTULO_SOLO_RE.match(salida[k].strip()):
@@ -477,14 +477,214 @@ def _sin_marca_tras_el_rotulo(texto: str) -> str:
     return "\n".join(salida)
 
 
+# La llamada de una nota al pie: el número al final del renglón que anota
+# ('…EDUCACIÓN PÚBLICA; 1', '…documentos:2', '…sindicatura.8', '…hombres;35'),
+# pegado al rótulo ('ARTÍCULO 40 TER3', 'ARTÍCULO 223 Undecies202', 'ARTÍCULO 5010')
+# o en un renglón propio tras el texto ('…el Presidente Municipal' / '1').
+_ROTULO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:\s*(?P<suf>[A-Za-z]{3,}))?)\s*$")
+_CITA_ANTES_RE = re.compile(r"(?i)\b(?:art[íi]culos?|fracci[óo]n(?:es)?|p[áa]rrafos?|incisos?|numerales?|"
+                            r"n[úu]meros?|no\.|de|del|el|la|los|las|al|en|a|por|cap[íi]tulo|t[íi]tulo|"
+                            r"secci[óo]n|libro|ley|decreto|anexo|punto|base|regla|apartado)$")
+# Hasta dónde se busca hacia atrás la llamada de una nota: su página y la anterior.
+_ALCANCE_DE_LA_LLAMADA = 160
+
+
+def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
+    """Si el renglón `ln` lleva al final la llamada de la nota `n`: su tipo
+    ('rotulo', 'texto' o 'sola') y el renglón sin ella."""
+    s = ln.rstrip()
+    marca = str(n)
+    if s.strip() == marca:
+        return "sola", ""
+    if not s.endswith(marca) or _PUNTOS_GUIA_RE.search(s):
+        return None
+    sin = s[:len(s) - len(marca)]
+    m = _ROTULO_LLAMADA_RE.match(sin.strip())
+    if m and (m["suf"] and not sin.endswith(" ") or sin.endswith(" ")):
+        # 'ARTÍCULO 40 TER3', 'ARTÍCULO 223 Undecies202', 'ARTÍCULO 66 26'.
+        return "rotulo", sin.rstrip()
+    m = _ROTULO_LLAMADA_RE.match(s.strip())
+    if m and not m["suf"]:
+        # 'ARTÍCULO 5010': el rótulo del artículo 50 (el anterior era el 49 o el 50).
+        base = m["num"][:-len(marca)]
+        if base and previo is not None and int(base) in (previo, previo + 1):
+            return "rotulo", sin.rstrip()
+        return None
+    if m or _ROTULO_BASE_RE.match(s.strip()):
+        return None
+    if _ABRE_ESTRUCTURA_RE.match(s.strip()) and not re.match(r"[IVXLCDM]+\s*[.)\-]|[a-zñ]\)", s.strip()):
+        return None
+    antes = s[:len(s) - len(marca)]
+    if not antes or antes[-1].isdigit() or antes[-1] in "/-$%":
+        return None
+    if antes[-1] in ".;:,)”\"":
+        return "texto", antes.rstrip()
+    if antes[-1].isalpha():
+        # Pegada a la palabra ('…violento; y66'): ninguna cita se escribe así.
+        return "texto", antes
+    if antes[-1] == " " and antes.rstrip()[-1:].isalpha():
+        if _CITA_ANTES_RE.search(antes.rstrip()):
+            return None
+        # '…de la materia, y 9' sí; '…los artículos 8 y 9', '…fracciones IV y 9' no.
+        palabras = antes.split()
+        if (palabras[-1].lower() in ("y", "o", "e", "u") and len(palabras) > 1
+                and re.search(r"\d|^[IVXLCDM]+[,.]?$", palabras[-2])):
+            return None
+        return "texto", antes.rstrip()
+    if antes[-1] == " " and antes.rstrip()[-1:] in tuple(".;:,)”\""):
+        return "texto", antes.rstrip()
+    return None
+
+
+def _sigue_el_parrafo(sig: str) -> bool:
+    """¿El renglón que sigue a la llamada continúa su párrafo? Sí, si abre en
+    minúscula y no es un inciso ('h) La reglamentación…')."""
+    return bool(sig[:1].islower() and not _ABRE_ESTRUCTURA_RE.match(sig))
+
+
+_ROTULO_BASE_RE = re.compile(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+(\d+)")
+_FIN_DE_ARTICULO_RE = re.compile(
+    r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d|(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
+    r"TRANSITORIOS?)\b")
+
+
+def _nota_tras_su_llamada(lineas: list) -> list:
+    """Las notas al pie van al fondo de la página, y el texto las dejaba en el
+    artículo que corre ahí, no en el que anotan ('ARTÍCULO 40 TER3' … 'ARTÍCULO
+    41' … '3 Artículo adicionado el 07/dic/2012'). Cada nota pasa a donde está
+    su llamada, en su página o la anterior: tras el renglón que la lleva (la
+    fracción o el párrafo que anota) o, si la lleva el rótulo, al final de ese
+    artículo. La llamada se quita del texto: el número queda en la nota. Una
+    nota cuya llamada no se encuentra con certeza se queda donde está; las de
+    un encabezado las lleva `_nota_de_encabezado_con_su_encabezado`."""
+    notas = re.compile(NOTAS)
+    # 1. Las notas: su número y sus renglones (la nota y los que envuelve).
+    es_nota = [False] * len(lineas)
+    bloques: list[tuple[int, list[int]]] = []
+    siguiente = None
+    i = 0
+    while i < len(lineas):
+        s = lineas[i].strip()
+        m = _INICIO_NOTA_RE.match(s)
+        if not (m and ((siguiente is not None and int(m[1]) == siguiente
+                        and _DICE_REFORMA_RE.search(s[m.end():]))
+                       or (notas.match(s) and (siguiente is None or siguiente < int(m[1]) <= siguiente + 3)))):
+            i += 1
+            continue
+        n = int(m[1])
+        siguiente = n + 1
+        idx = [i]
+        i += 1
+        while (i < len(lineas) and lineas[i].strip() and not _INICIO_NOTA_RE.match(lineas[i].strip())
+               and (_sigue_la_nota(lineas[idx[-1]], lineas[i])
+                    or (not _NOTA_COMPLETA_RE.search(lineas[idx[-1]])
+                        and not _ABRE_ESTRUCTURA_RE.match(lineas[i].strip())))):
+            idx.append(i)
+            i += 1
+        for k in idx:
+            es_nota[k] = True
+        bloques.append((n, idx))
+    # 2. La llamada de cada nota, la más cercana hacia atrás.
+    texto = list(lineas)
+    quitar: set[int] = set()
+    tras: dict[int, list[tuple[bool, int, list[int]]]] = {}
+    usadas: set[int] = set()
+    for n, idx in bloques:
+        if _NOTA_DE_ENCABEZADO_RE.match(lineas[idx[0]].strip()):
+            continue
+        pagina = getattr(lineas[idx[0]], "pagina", 0)
+        hallada = None
+        for k in range(idx[0] - 1, max(-1, idx[0] - 1 - _ALCANCE_DE_LA_LLAMADA), -1):
+            if es_nota[k] or k in usadas:
+                continue
+            if getattr(lineas[k], "pagina", 0) < pagina - 1:
+                break
+            previo = None
+            for j in range(k - 1, max(-1, k - 400), -1):
+                r = _ROTULO_BASE_RE.match(texto[j].strip())
+                if r and not _PUNTOS_GUIA_RE.search(texto[j]):
+                    previo = int(r[1])
+                    break
+            ll = _llamada(texto[k], n, previo)
+            if ll:
+                hallada = (k, ll)
+                break
+        if not hallada:
+            continue
+        k, (tipo, sin) = hallada
+        if tipo == "sola":
+            # La llamada en su renglón: anota el renglón de texto que le precede.
+            ant = next((j for j in range(k - 1, -1, -1) if texto[j].strip() and not es_nota[j]), None)
+            if ant is None or _FIN_DE_ARTICULO_RE.match(texto[ant].strip()):
+                continue
+            sig = next((texto[j].strip() for j in range(k + 1, len(texto))
+                        if texto[j].strip() and not es_nota[j]), "")
+            if _sigue_el_parrafo(sig):
+                continue
+            destino = ant
+        elif tipo == "texto":
+            sig = next((texto[j].strip() for j in range(k + 1, len(texto))
+                        if texto[j].strip() and not es_nota[j]), "")
+            if _sigue_el_parrafo(sig):
+                continue
+            if (_FIN_DE_ARTICULO_RE.match(sig) and not re.search(r"[a-záéíóúñ]", sin)
+                    and not _ABRE_ESTRUCTURA_RE.match(sin.strip())):
+                # El nombre de un encabezado ('DE LA AUDITORÍA SUPERIOR DEL
+                # ESTADO112' / 'ARTÍCULO 199'): su nota no es de un artículo.
+                continue
+            destino = k
+        else:
+            # Al final del artículo: el último renglón de texto antes del rótulo
+            # o encabezado que sigue.
+            destino = k
+            for j in range(k + 1, len(texto)):
+                if es_nota[j] or not texto[j].strip():
+                    continue
+                if _FIN_DE_ARTICULO_RE.match(texto[j].strip()):
+                    break
+                destino = j
+            if destino == k:
+                continue
+        usadas.add(k)
+        if tipo == "sola":
+            quitar.add(k)
+        else:
+            r = _Renglon(sin)
+            r.pagina = getattr(lineas[k], "pagina", 0)
+            texto[k] = r
+        # Al final del artículo, la nota del rótulo va tras las de su último párrafo.
+        tras.setdefault(destino, []).append((tipo == "rotulo", n, idx))
+        quitar.update(idx)
+    if not tras:
+        return list(lineas)
+    salida: list = []
+    for k, ln in enumerate(texto):
+        if k not in quitar:
+            salida.append(ln)
+        for _, _, idx in sorted(tras.get(k, ())):
+            for j in idx:
+                salida.append(_movido(lineas[j]) if not getattr(lineas[j], "movido", False) else lineas[j])
+    return salida
+
+
+_ORDINAL_PEGADO_RE = re.compile(r"(?m)^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)\s+\d+)([A-Z][a-z]{2,}(?:[ \t]*$|[ \t]+(?=[A-ZÁÉÍÓÚ])))")
+
+
+def _ordinal_separado(texto: str) -> str:
+    """'ARTÍCULO 223Quinquies': el ordinal pegado al número es el del rótulo
+    ('Artículo 223 Quinquies'), como lo escribe la ley en los demás."""
+    return _ORDINAL_PEGADO_RE.sub(r"\1 \2", texto)
+
+
 # Cada PDF abre con la portada, una tabla de reformas y un índice de la ley
 # ('ARTÍCULO 13 ........ 20'): la ley empieza en el primer artículo con texto.
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRADA_CON_FECHA,
                           Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA,
                           pre_paginas=(_por_renglones(_notas_al_pie_tras_el_parrafo),
+                                       _por_renglones(_nota_tras_su_llamada),
                                        _por_renglones(_nota_de_encabezado_con_su_encabezado)),
                           pre_texto=(_desde_el_primer_articulo, _nota_en_un_renglon, _encabezados_con_marca, _membrete_antes_de_transitorios,
-                                     _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
+                                     _ordinal_separado, _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
                                      _corte_tras_marca_de_nota, _corte_tras_marca_pegada))
 
 
