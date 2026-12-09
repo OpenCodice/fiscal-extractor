@@ -563,3 +563,14 @@ FUERA = [
      "Un artículo termina con la marca numérica de su nota al pie después del punto, y el "
      "extractor lo toma por un encabezado."),
 ]
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-09): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "puebla/codigo-penal",
+    "puebla/ley-de-hacienda",
+    "puebla/ley-de-responsabilidades-de-los-servidores-publicos",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
