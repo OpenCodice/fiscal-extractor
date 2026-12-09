@@ -76,10 +76,13 @@
     },
     {
       "estado": "puebla",
-      "situacion": "pendiente",
+      "situacion": "publicado",
       "intentos": 1,
       "pista": "La constitución del estado se descarga de https://ojp.puebla.gob.mx/media/k2/attachments/Constitucion_Politica_del_Estado_Libre_y_Soberano_de_Puebla_TEV_06032026.pdf.",
-      "ultimo_intento": "2026-12-09"
+      "ultimo_intento": "2026-12-09",
+      "fecha": "2026-12-09",
+      "leyes": 16,
+      "corrida": "https://github.com/OpenCodice/fiscal-extractor/actions/runs/48337435441"
     },
     {
       "estado": "chiapas",
