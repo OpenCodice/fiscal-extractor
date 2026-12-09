@@ -26,13 +26,25 @@ _BUSCAR = "https://ojp.puebla.gob.mx/legislacion-del-estado/itemlist/search?sear
 # 29/dic/2017' (a veces sin acento ni punto final).
 _PARTE = (r"(?:Art[íi]culos?|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartados?|Denominaci[óo]n|"
           r"Cap[íi]tulos?|T[íi]tulos?|Secci[óo]n(?:es)?|Libros?|Ep[íi]grafe|Letras?|Numeral(?:es)?|"
-          r"Rubro|Transitorios?|Disposici[óo]n|Nombre|Base|Texto|Ac[áa]pite|Punto)")
+          r"Rubro|Transitorios?|Disposici[óo]n|Nombre|Base|Texto|Ac[áa]piter?|Punto)")
 # El PDF trae también el número pegado ('429Párrafo reformado…'), el ordinal del
 # párrafo ('482 Tercer párrafo derogado…') y erratas en el verbo ('reformad0',
 # 'reformad1', 'rformado', 'adicionando').
 _PARRAFO_ORDINAL = r"(?:Primer|Segundo|Tercer|Cuarto|Quinto|Sexto|[ÚU]ltimo)\s+p[áa]rrafo"
 NOTAS = (r"^\d{1,4}\s*(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
-         r"(?:(?:re?formad|adicionad|derogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$")
+         r"(?:(?:re?formad|adicionad|derogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
+         # Y las que no dicen la parte y el verbo así: '51 Nota aclaratoria del
+         # 08/feb/2012.', '241 Reforma publicada el 29 de diciembre de 1995.', '112
+         # Reforma de la denominación del capitulo II, 15/abril/2013.', '148 Fracción
+         # reforma el 15/abril/2013.', '161 Párrafo el 6/dic/2019.', '111 El 31 de
+         # diciembre de 2007 fue reformado el acápite de la fracción X.'
+         r"|^\d{1,4}\s*(?:Nota\s+aclaratoria\s+del?\s+\d|Reforma\s+(?:de\s+la\s+denominaci[óo]n|publicada\s+el)\s|"
+         + _PARTE + r"\s+(?:reforma\s+)?el\s+\d{1,2}\s*/\s*[A-Za-z]{3}|"
+         r"El\s+\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}\s+fue\s+(?:reformad|adicionad|derogad)[oa]\b|"
+         # '77 El decreto publicado el 3 de diciembre de 1991 adicionó…', '225 La
+         # fracción VIII fue derogada el 3 de diciembre de 1991…'.
+         r"El\s+decreto\s+publicado\s+el\s+\d|"
+         r"La\s+fracci[óo]n\s+[IVXLC]+\s+fue\s+(?:reformad|adicionad|derogad)a\b)[^\n]*$")
 
 _MARCA_FINAL_RE = re.compile(r"[.;:]\s+\d{1,4}$")
 
@@ -107,12 +119,33 @@ def _nota_en_un_renglon(texto: str) -> str:
     salía como un párrafo del artículo, fuera de la nota."""
     notas = re.compile(NOTAS)
     salida: list[str] = []
+    fisico = ""  # el último renglón del PDF de la nota que se va armando
     for ln in texto.split("\n"):
-        if salida and notas.match(salida[-1].strip()) and _sigue_la_nota(salida[-1], ln):
+        if salida and notas.match(salida[-1].strip()) and (
+                _sigue_la_nota(salida[-1], ln) or _nota_ancha_sigue(salida[-1], fisico, ln)):
             salida[-1] = salida[-1].rstrip() + " " + ln.strip()
+            fisico = ln
             continue
         salida.append(ln)
+        fisico = ln
     return "\n".join(salida)
+
+
+# Una nota al pie va en letra menor y su renglón es más ancho que los del texto
+# de la ley (unos 100 caracteres contra 70).
+_RENGLON_DE_NOTA_ANCHO = 85
+
+
+def _nota_ancha_sigue(nota: str, fisico: str, sig: str) -> bool:
+    """La nota que envuelve en varios renglones sin fecha en el que sigue
+    ('89 Párrafo reformado … el 11 de abril de 2003. Su' / 'texto mencionaba:
+    “Cuando el nuevo domicilio…'; '300 Fracción reformada … y el 6 de diciembre
+    de' / '1996.'): sigue si no ha cerrado, su último renglón llega al ancho de
+    las notas y el siguiente no abre otra nota ni la estructura."""
+    sig = sig.strip()
+    return bool(sig and len(fisico.strip()) >= _RENGLON_DE_NOTA_ANCHO
+                and not _NOTA_COMPLETA_RE.search(nota.strip())
+                and not _INICIO_NOTA_RE.match(sig) and not _ABRE_ESTRUCTURA_RE.match(sig))
 
 
 _PRIMER_ARTICULO_RE = re.compile(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+(?:1|1o\.?|1º\.?|PRIMERO)\.?\s*$")
@@ -482,9 +515,24 @@ def _sin_marca_tras_el_rotulo(texto: str) -> str:
 # pegado al rótulo ('ARTÍCULO 40 TER3', 'ARTÍCULO 223 Undecies202', 'ARTÍCULO 5010')
 # o en un renglón propio tras el texto ('…el Presidente Municipal' / '1').
 _ROTULO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:\s*(?P<suf>[A-Za-z]{3,}))?)\s*$")
+# El rótulo de un artículo con letra o con punto, y la llamada pegada ('Artículo
+# 8-A22', 'ARTICULO 38-E197', 'Artículo 24 B123', 'Artículo 41-I 268',
+# 'Artículo 34.16').
+_ROTULO_LETRA_LLAMADA_RE = re.compile(
+    r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:(?P<guion>-)|(?P<esp> ))(?P<letra>[A-Z]))\s*$")
+_ROTULO_PUNTO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+))\.$")
+# Un encabezado en minúsculas en su renglón ('Sección Tercera', 'Capítulo IV'):
+# ahí termina el artículo anterior.
+_ENCABEZADO_MIXTO_RE = re.compile(
+    r"(?:Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\s+(?:[IVXLC]+|[ÚU]nic[oa]|Primer[oa]?|Segund[oa]|Tercer[oa]?|"
+    r"Cuart[oa]|Quint[oa]|Sext[oa]|S[ée]ptim[oa]|Octav[oa]|Noven[oa]|D[ée]cim[oa](?:\s+\w+)?)\s*$")
 _CITA_ANTES_RE = re.compile(r"(?i)\b(?:art[íi]culos?|fracci[óo]n(?:es)?|p[áa]rrafos?|incisos?|numerales?|"
                             r"n[úu]meros?|no\.|de|del|el|la|los|las|al|en|a|por|cap[íi]tulo|t[íi]tulo|"
                             r"secci[óo]n|libro|ley|decreto|anexo|punto|base|regla|apartado)$")
+# Un renglón que sigue a otro y abre con la cita de un encabezado ('…las
+# disposiciones contenidas en el' / 'Capítulo II del Título Séptimo de este
+# Código.214'): no es un encabezado, y su llamada es de texto.
+_CITA_DE_ENCABEZADO_RE = re.compile(r"(?:Cap[íi]tulo|T[íi]tulo|Secci[óo]n|Libro)\s+\S+\s+de(?:l|\s+la|\s+los|\s+las)?\s+\S")
 # Hasta dónde se busca hacia atrás la llamada de una nota: su página y la anterior.
 _ALCANCE_DE_LA_LLAMADA = 160
 
@@ -503,6 +551,14 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
     if m and (m["suf"] and not sin.endswith(" ") or sin.endswith(" ")):
         # 'ARTÍCULO 40 TER3', 'ARTÍCULO 223 Undecies202', 'ARTÍCULO 66 26'.
         return "rotulo", sin.rstrip()
+    m = _ROTULO_LETRA_LLAMADA_RE.match(sin.strip()) or _ROTULO_PUNTO_LLAMADA_RE.match(sin.strip())
+    if m and (previo is None or int(m["num"]) in (previo, previo + 1)):
+        # 'Artículo 8-A22', 'Artículo 24 B123', 'Artículo 34.16'. El rótulo con la
+        # letra tras un espacio es el del artículo 24-B, como lo escribe la ley en
+        # los demás ('Artículo 8-A').
+        if m.groupdict().get("esp"):
+            return "rotulo", sin.rstrip()[:-2] + "-" + m["letra"]
+        return "rotulo", sin.rstrip()
     m = _ROTULO_LLAMADA_RE.match(s.strip())
     if m and not m["suf"]:
         # 'ARTÍCULO 5010': el rótulo del artículo 50 (el anterior era el 49 o el 50).
@@ -512,7 +568,8 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
         return None
     if m or _ROTULO_BASE_RE.match(s.strip()):
         return None
-    if _ABRE_ESTRUCTURA_RE.match(s.strip()) and not re.match(r"[IVXLCDM]+\s*[.)\-]|[a-zñ]\)", s.strip()):
+    if (_ABRE_ESTRUCTURA_RE.match(s.strip()) and not re.match(r"[IVXLCDM]+\s*[.)\-]|[a-zñ]\)", s.strip())
+            and not (_CITA_DE_ENCABEZADO_RE.match(s.strip()) and s[:len(s) - len(marca)].endswith("."))):
         return None
     antes = s[:len(s) - len(marca)]
     if not antes or antes[-1].isdigit() or antes[-1] in "/-$%":
@@ -628,6 +685,7 @@ def _nota_tras_su_llamada(lineas: list) -> list:
             if _sigue_el_parrafo(sig):
                 continue
             if (_FIN_DE_ARTICULO_RE.match(sig) and not re.search(r"[a-záéíóúñ]", sin)
+                    and re.search(r"[A-ZÁÉÍÓÚÑ]", sin)
                     and not _ABRE_ESTRUCTURA_RE.match(sin.strip())):
                 # El nombre de un encabezado ('DE LA AUDITORÍA SUPERIOR DEL
                 # ESTADO112' / 'ARTÍCULO 199'): su nota no es de un artículo.
@@ -640,7 +698,7 @@ def _nota_tras_su_llamada(lineas: list) -> list:
             for j in range(k + 1, len(texto)):
                 if es_nota[j] or not texto[j].strip():
                     continue
-                if _FIN_DE_ARTICULO_RE.match(texto[j].strip()):
+                if _FIN_DE_ARTICULO_RE.match(texto[j].strip()) or _ENCABEZADO_MIXTO_RE.fullmatch(texto[j].strip()):
                     break
                 destino = j
             if destino == k:
