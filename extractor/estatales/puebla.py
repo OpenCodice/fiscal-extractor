@@ -609,6 +609,19 @@ def _sigue_el_parrafo(sig: str) -> bool:
     return bool(sig[:1].islower() and not _ABRE_ESTRUCTURA_RE.match(sig))
 
 
+_SIGNO_SUELTO_RE = re.compile(r"[.;:,]+")
+
+
+def _signo_suelto_tras(texto: list, es_nota: list, k: int) -> int | None:
+    """Si el renglón de texto que sigue a `k` es solo un signo ('…de esta Ley;
+    113' / ';'), su índice: el signo es parte del párrafo de la llamada, no un
+    párrafo propio. Si no, None."""
+    for j in range(k + 1, len(texto)):
+        if texto[j].strip() and not es_nota[j]:
+            return j if _SIGNO_SUELTO_RE.fullmatch(texto[j].strip()) else None
+    return None
+
+
 _ROTULO_BASE_RE = re.compile(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+(\d+)")
 # La llamada entre el numeral de la fracción y su guion ('VIII36.- Argumentos…').
 _FRACCION_CON_LLAMADA_RE = re.compile(r"(?P<num>[IVXLC]+)(?P<marca>\d{1,4})(?P<resto>\.-\s+[A-ZÁÉÍÓÚ].*)")
@@ -703,6 +716,13 @@ def _nota_tras_su_llamada(lineas: list) -> list:
                         if texto[j].strip() and not es_nota[j]), "")
             if _sigue_el_parrafo(sig):
                 continue
+            signo = _signo_suelto_tras(texto, es_nota, k)
+            if signo is not None:
+                # '…de esta Ley; 113' / ';': el signo suelto es el remate del
+                # renglón de la llamada; sigue en él, y la nota tras los dos.
+                sin = sin.rstrip() + " " + texto[signo].strip()
+                quitar.add(signo)
+                usadas.add(signo)
             if (_FIN_DE_ARTICULO_RE.match(sig) and not re.search(r"[a-záéíóúñ]", sin)
                     and re.search(r"[A-ZÁÉÍÓÚÑ]", sin)
                     and not _ABRE_ESTRUCTURA_RE.match(sin.strip())):
