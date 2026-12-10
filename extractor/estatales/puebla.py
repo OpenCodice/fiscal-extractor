@@ -32,7 +32,7 @@ _PARTE = (r"(?:Art[íi]culos?|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartad
 # 'reformad1', 'rformado', 'adicionando').
 _PARRAFO_ORDINAL = r"(?:Primer|Segundo|Tercer|Cuarto|Quinto|Sexto|[ÚU]ltimo)\s+p[áa]rrafo"
 NOTAS = (r"^\d{1,4}\s*(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
-         r"(?:(?:re?formad|adicionad|derogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
+         r"(?:(?:re?formad|adicionad|[Dd]erogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
          # Y las que no dicen la parte y el verbo así: '51 Nota aclaratoria del
          # 08/feb/2012.', '241 Reforma publicada el 29 de diciembre de 1995.', '112
          # Reforma de la denominación del capitulo II, 15/abril/2013.', '148 Fracción
@@ -44,6 +44,9 @@ NOTAS = (r"^\d{1,4}\s*(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:
          # '77 El decreto publicado el 3 de diciembre de 1991 adicionó…', '225 La
          # fracción VIII fue derogada el 3 de diciembre de 1991…'.
          r"El\s+decreto\s+publicado\s+el\s+\d|"
+         # '361 Por decreto de 29 de diciembre de 1995 se derogó el texto: “II. …”',
+         # '483 Por decreto publicado el 29/dic/1995, así como por decreto de …'.
+         r"Por\s+decreto\s+(?:de|publicado\s+el)\s+\d{1,2}\s*(?:/\s*[a-z]{3}\s*/|de\s+[a-z]+\s+de)\s*\d{4}\b|"
          r"La\s+fracci[óo]n\s+[IVXLC]+\s+fue\s+(?:reformad|adicionad|derogad)a\b)[^\n]*$")
 
 _MARCA_FINAL_RE = re.compile(r"[.;:]\s+\d{1,4}$")
@@ -519,7 +522,9 @@ _ROTULO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<n
 # 8-A22', 'ARTICULO 38-E197', 'Artículo 24 B123', 'Artículo 41-I 268',
 # 'Artículo 34.16').
 _ROTULO_LETRA_LLAMADA_RE = re.compile(
-    r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:(?P<guion>-)|(?P<esp> ))(?P<letra>[A-Z]))\s*$")
+    r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:(?P<guion>-)|(?P<esp> ))(?P<letra>[A-Z]))"
+    # O con su punto, y la llamada tras un espacio ('Artículo 81-C.- 471', 'Artículo 114-A. 558').
+    r"(?P<punto>(?<=-[A-Z])\.-?)?\s*$")
 _ROTULO_PUNTO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+))\.$")
 # Un encabezado en minúsculas en su renglón ('Sección Tercera', 'Capítulo IV'):
 # ahí termina el artículo anterior.
@@ -544,6 +549,9 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
     marca = str(n)
     if s.strip() == marca:
         return "sola", ""
+    if s.endswith("." + marca + ".") and not _PUNTOS_GUIA_RE.search(s):
+        # Entre el punto y otro punto ('…otorgada por el contribuyente.513.').
+        return "texto", s[:-len(marca) - 1]
     if not s.endswith(marca) or _PUNTOS_GUIA_RE.search(s):
         return None
     sin = s[:len(s) - len(marca)]
@@ -556,6 +564,8 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
         # 'Artículo 8-A22', 'Artículo 24 B123', 'Artículo 34.16'. El rótulo con la
         # letra tras un espacio es el del artículo 24-B, como lo escribe la ley en
         # los demás ('Artículo 8-A').
+        if m.groupdict().get("punto") and not sin.endswith(" "):
+            return None
         if m.groupdict().get("esp"):
             return "rotulo", sin.rstrip()[:-2] + "-" + m["letra"]
         return "rotulo", sin.rstrip()
@@ -600,6 +610,10 @@ def _sigue_el_parrafo(sig: str) -> bool:
 
 
 _ROTULO_BASE_RE = re.compile(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+(\d+)")
+# La llamada entre el numeral de la fracción y su guion ('VIII36.- Argumentos…').
+_FRACCION_CON_LLAMADA_RE = re.compile(r"(?P<num>[IVXLC]+)(?P<marca>\d{1,4})(?P<resto>\.-\s+[A-ZÁÉÍÓÚ].*)")
+# Hasta dónde se busca el final del párrafo de esa fracción.
+_ALCANCE_DEL_PARRAFO = 40
 _FIN_DE_ARTICULO_RE = re.compile(
     r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d|(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
     r"TRANSITORIOS?)\b")
@@ -654,7 +668,9 @@ def _nota_tras_su_llamada(lineas: list) -> list:
         for k in range(idx[0] - 1, max(-1, idx[0] - 1 - _ALCANCE_DE_LA_LLAMADA), -1):
             if es_nota[k] or k in usadas:
                 continue
-            if getattr(lineas[k], "pagina", 0) < pagina - 1:
+            # Su página o las dos anteriores: `_notas_al_pie_tras_el_parrafo` pudo
+            # pasarla a la página siguiente, tras el párrafo que partía.
+            if getattr(lineas[k], "pagina", 0) < pagina - 2:
                 break
             previo = None
             for j in range(k - 1, max(-1, k - 400), -1):
@@ -663,6 +679,9 @@ def _nota_tras_su_llamada(lineas: list) -> list:
                     previo = int(r[1])
                     break
             ll = _llamada(texto[k], n, previo)
+            f = _FRACCION_CON_LLAMADA_RE.fullmatch(texto[k].strip())
+            if not ll and f and f["marca"] == str(n):
+                ll = ("fraccion", f["num"] + f["resto"])
             if ll:
                 hallada = (k, ll)
                 break
@@ -691,6 +710,21 @@ def _nota_tras_su_llamada(lineas: list) -> list:
                 # ESTADO112' / 'ARTÍCULO 199'): su nota no es de un artículo.
                 continue
             destino = k
+        elif tipo == "fraccion":
+            # Tras el último renglón de la fracción: el que cierra oración antes
+            # de otra fracción, rótulo o encabezado.
+            destino = None
+            for j in range(k, min(len(texto), k + _ALCANCE_DEL_PARRAFO)):
+                if es_nota[j] or not texto[j].strip():
+                    continue
+                sig = next((texto[x].strip() for x in range(j + 1, len(texto))
+                            if texto[x].strip() and not es_nota[x]), "")
+                if (_CIERRA_RENGLON_RE.search(texto[j].strip())
+                        and (_ABRE_ESTRUCTURA_RE.match(sig) or _FIN_DE_ARTICULO_RE.match(sig))):
+                    destino = j
+                    break
+            if destino is None:
+                continue
         else:
             # Al final del artículo: el último renglón de texto antes del rótulo
             # o encabezado que sigue.
