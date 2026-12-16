@@ -141,3 +141,18 @@ FUERA = [
 
 # Ninguna es imposible de sumar: el problema es del extractor, no del PDF.
 FUERA_POR_DISENO: set[str] = set()
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-16): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "chiapas/codigo-de-organizacion-del-poder-judicial",
+    "chiapas/codigo-de-procedimientos-civiles",
+    "chiapas/codigo-fiscal",
+    "chiapas/codigo-penal",
+    "chiapas/ley-de-desarrollo-constitucional-en-materia-de-gobierno-y-administracion-municipal",
+    "chiapas/ley-de-salud",
+    "chiapas/ley-del-servicio-civil-del-estado-y-los-municipios-de-chiapas",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
