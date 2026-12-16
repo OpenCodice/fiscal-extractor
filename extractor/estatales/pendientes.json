@@ -89,7 +89,11 @@
       "situacion": "pendiente",
       "intentos": 1,
       "pista": "La constitución del estado se descarga de https://www.congresochiapas.gob.mx/new/Info-Parlamentaria/LEY_0002.pdf.",
-      "ultimo_intento": "2026-12-16"
+      "ultimo_intento": "2026-12-16",
+      "intentos_codigo": 1,
+      "falta": "La página «Legislación vigente» del Congreso de Chiapas es una tabla HTML con una fila por ley. Cada fila enlaza su PDF solo en `<tr onclick=\"goToUrl('https://www.congresochiapas.gob.mx/new/Info-Parlamentaria/LEY_0003.pdf?v=MjU=')\">` y no tiene ningún `<a href>`. `fuentes.url_vigente` solo busca `hr",
+      "motivo": "necesita código en el extractor: La página «Legislación vigente» del Congreso de Chiapas es una tabla HTML con una fila por ley. Cada fila enlaza su PDF solo en `<tr onclick=\"goToUrl('https://www.congresochiapas.gob.mx/new/Info-Parlamentaria/LEY_0003.pdf?v=MjU=')\">` y no tiene ningún `<a href>`. `fuentes.url_vigente` solo busca `hr",
+      "corrida": "https://github.com/OpenCodice/fiscal-extractor/actions/runs/49833681767"
     },
     {
       "estado": "michoacan",
