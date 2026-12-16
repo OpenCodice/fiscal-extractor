@@ -87,7 +87,7 @@
     {
       "estado": "chiapas",
       "situacion": "pendiente",
-      "intentos": 0,
+      "intentos": 1,
       "pista": "La constitución del estado se descarga de https://www.congresochiapas.gob.mx/new/Info-Parlamentaria/LEY_0002.pdf.",
       "ultimo_intento": "2026-12-16",
       "intentos_codigo": 1,
