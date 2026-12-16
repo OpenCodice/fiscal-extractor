@@ -18,14 +18,19 @@ from ..perfil import ESTATAL_BASE
 
 MEDIO = "Periódico Oficial del Estado de Chiapas"
 _INDICE = "https://web.congresochiapas.gob.mx/trabajo-legislativo/legislacion-vigente"
-_VERBO = (r"(?:SE\s+|[UÚ]LTIMA\s+)?(?:REFORM|ADICI|ADICON|MODIFIC|DEROG|REUBIC|RECORR|F\.\s?DE\s?E\b"
+# 'S deroga' es errata del PDF por 'Se deroga' (Ley de Fiscalización, antes del 21).
+_VERBO = (r"(?:SE?\s+|[UÚ]LTIMA\s+)?(?:REFORM|ADICI|ADICON|MODIFIC|DEROG|REUBIC|RECORR|F\.\s?DE\s?E\b"
           r"|FE\s+DE\s+ERRATAS)")
 # A veces el PDF omite el paréntesis de apertura de la nota, que va sola en su
 # renglón y sí lo cierra: 'REFORMA PUBLICADA MEDIANTE EL P.O. NUM. 020, DE FECHA
-# 13 DE FEBRERO DEL 2025)' (Ley Orgánica de la Fiscalía General, antes del 53).
-_SIN_ABRIR = (r"(?:REFORMA|ADICI[OÓ]N|DEROGACI[OÓ]N|MODIFICACI[OÓ]N)\s+PUBLICADA\s+MEDIANTE\b"
-              r"[^()\n]*\bP\.\s?O\.[^()\n]*\)$")
-NOTAS_PREVIAS = rf"^\((?i:{_VERBO})|^{_SIN_ABRIR}"
+# 13 DE FEBRERO DEL 2025)' (Ley Orgánica de la Fiscalía General, antes del 53),
+# también en minúsculas: 'Reforma publicada mediante p.o. num. 101 de fecha 04 de
+# Mayo de 2020)' (Ley de Fiscalización, antes del 50 y del 60).
+_SIN_ABRIR = (r"(?i:(?:REFORMA|ADICI[OÓ]N|DEROGACI[OÓ]N|MODIFICACI[OÓ]N)\s+PUBLICADA\s+MEDIANTE\b"
+              r"[^()\n]*\bP\.\s?O\.[^()\n]*\))$")
+# Con un espacio tras el paréntesis: '( SE DEROGA MEDIANTE P.O. NUM. 113 …)' (Ley de
+# Transparencia, art. 19).
+NOTAS_PREVIAS = rf"^\(\s?(?i:{_VERBO})|^{_SIN_ABRIR}"
 # La nota de invalidez de la SCJN, entre paréntesis antes de lo que anota: '(EL 16
 # DE FEBRERO DE 2026, EL PLENO DE LA SUPREMA CORTE DE JUSTICIA DE LA NACIÓN, …
 # DECLARÓ LA INVALIDEZ DE LA PORCIÓN NORMATIVA TACHADA EN ESTA FRACCIÓN, …)'.
@@ -59,10 +64,18 @@ def _verbo_suelto_tras_nota(texto: str) -> str:
 PERFIL = ESTATAL_BASE.con(pre_texto=(_verbo_suelto_tras_nota,))
 
 
+# Donde el PDF compone la nota de invalidez de la SCJN en redonda o en negrita, no en
+# la cursiva de sus notas de reforma (Ley de Desarrollo Constitucional del Congreso,
+# 61, 73 y 77 Ter; Ley de Instituciones y Procedimientos Electorales, 52), es un
+# párrafo más: la ley solo lee como notas las de reforma.
+NOTAS_SIN_INVALIDEZ = NOTAS_PREVIAS
+
+
 def _chis(nombre: str, sigla: str, numero: str, **kw) -> object:
+    kw.setdefault("notas", NOTAS)
     return ley("chiapas", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=rf"/LEY_{numero}\.pdf", orden="unico", enlace_onclick=True,
-               sin_consulta=True, notas=NOTAS, notas_previas=NOTAS_PREVIAS,
+               sin_consulta=True, notas_previas=NOTAS_PREVIAS,
                notas_en_linea=NOTAS_EN_LINEA, **kw)
 
 
@@ -74,9 +87,9 @@ LEYES = [
     _chis("Ley Orgánica de la Fiscalía General del Estado de Chiapas",
           "LOFG Chis", "0120"),
     _chis("Ley de Desarrollo Constitucional del Congreso del Estado de Chiapas",
-          "LDCC Chis", "0068"),
+          "LDCC Chis", "0068", notas=NOTAS_SIN_INVALIDEZ),
     _chis("Ley de Instituciones y Procedimientos Electorales del Estado de Chiapas",
-          "LIPE Chis", "0145"),
+          "LIPE Chis", "0145", notas=NOTAS_SIN_INVALIDEZ),
     _chis("Ley Orgánica del Tribunal de Justicia Administrativa del Estado de Chiapas",
           "LOTJA Chis", "0132"),
     _chis("Ley de Responsabilidades Administrativas para el Estado de Chiapas",
