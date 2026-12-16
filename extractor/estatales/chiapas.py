@@ -11,16 +11,52 @@ ANTES de lo que anotan, en varios estilos: '(REFORMADO, P.O. 7 DE MARZO DE
 2012)', '(REFORMA PUBLICADA MEDIANTE P.O. NÚM. 054 DE FECHA 06 DE AGOSTO DE
 2025)', '(SE DEROGA MEDIANTE P.O. …)'.
 """
+import re
+
 from . import ley
+from ..perfil import ESTATAL_BASE
 
 MEDIO = "Periódico Oficial del Estado de Chiapas"
 _INDICE = "https://web.congresochiapas.gob.mx/trabajo-legislativo/legislacion-vigente"
 _VERBO = (r"(?:SE\s+|[UÚ]LTIMA\s+)?(?:REFORM|ADICI|ADICON|MODIFIC|DEROG|REUBIC|RECORR|F\.\s?DE\s?E\b"
           r"|FE\s+DE\s+ERRATAS)")
-NOTAS_PREVIAS = rf"^\((?i:{_VERBO})"
-NOTAS = NOTAS_PREVIAS
+# A veces el PDF omite el paréntesis de apertura de la nota, que va sola en su
+# renglón y sí lo cierra: 'REFORMA PUBLICADA MEDIANTE EL P.O. NUM. 020, DE FECHA
+# 13 DE FEBRERO DEL 2025)' (Ley Orgánica de la Fiscalía General, antes del 53).
+_SIN_ABRIR = (r"(?:REFORMA|ADICI[OÓ]N|DEROGACI[OÓ]N|MODIFICACI[OÓ]N)\s+PUBLICADA\s+MEDIANTE\b"
+              r"[^()\n]*\bP\.\s?O\.[^()\n]*\)$")
+NOTAS_PREVIAS = rf"^\((?i:{_VERBO})|^{_SIN_ABRIR}"
+# La nota de invalidez de la SCJN, entre paréntesis antes de lo que anota: '(EL 16
+# DE FEBRERO DE 2026, EL PLENO DE LA SUPREMA CORTE DE JUSTICIA DE LA NACIÓN, …
+# DECLARÓ LA INVALIDEZ DE LA PORCIÓN NORMATIVA TACHADA EN ESTA FRACCIÓN, …)'.
+_INVALIDEZ = (r"^\(EL\s+\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE(?:L)?\s+\d{4},\s+EL\s+PLENO\s+DE\s+LA\s+"
+              r"SUPREMA\s+CORTE\b")
+NOTAS = rf"{NOTAS_PREVIAS}|{_INVALIDEZ}"
 # Dos notas seguidas a renglón seguido al final del párrafo: '(ADICIÓN PUBLICADA … 2014) (ADICIÓN …)'.
 NOTAS_EN_LINEA = rf"\((?i:{_VERBO})[^()]*\)"
+
+_NOTA_CERRADA = re.compile(rf"^\((?i:{_VERBO})[^()]*\)\s*$")
+_VERBO_SUELTO = re.compile(r"^(?:Reforma|Reformad[oa]|Adici[oó]n|Adicionad[oa]|Derogad[oa])\s*$")
+
+
+def _verbo_suelto_tras_nota(texto: str) -> str:
+    """La palabra suelta que el PDF escribe a renglón seguido de una nota de
+    reforma ('(REFORMA PUBLICADA MEDIANTE P.O. NUM. 143-2DA. SECCION DE FECHA 15
+    DE OCTUBRE DE 2014) Reforma', Ley de Procedimientos Administrativos, antes
+    del 165) sale del texto limpio en un renglón propio y pasaba por el rótulo
+    de un epígrafe, que se llevaba consigo las notas que lo preceden. Va en el
+    renglón de su nota, como en el PDF."""
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    for ln in lineas:
+        if salida and _VERBO_SUELTO.match(ln.strip()) and _NOTA_CERRADA.match(salida[-1].strip()):
+            salida[-1] = salida[-1].rstrip() + " " + ln.strip()
+            continue
+        salida.append(ln)
+    return "\n".join(salida)
+
+
+PERFIL = ESTATAL_BASE.con(pre_texto=(_verbo_suelto_tras_nota,))
 
 
 def _chis(nombre: str, sigla: str, numero: str, **kw) -> object:

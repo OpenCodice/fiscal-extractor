@@ -31,14 +31,16 @@ _PARTE = (r"(?:Art[íi]culos?|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartad
 # párrafo ('482 Tercer párrafo derogado…') y erratas en el verbo ('reformad0',
 # 'reformad1', 'rformado', 'adicionando').
 _PARRAFO_ORDINAL = r"(?:Primer|Segundo|Tercer|Cuarto|Quinto|Sexto|[ÚU]ltimo)\s+p[áa]rrafo"
-NOTAS = (r"^\d{1,4}\s*(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
+# A veces con un punto pegado tras el número ('37.Párrafo adicionado el 10/sep/2018.').
+_NUMERO_DE_NOTA = r"^\d{1,4}(?:\.(?=[A-ZÁÉÍÓÚ]))?\s*"
+NOTAS = (_NUMERO_DE_NOTA + r"(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
          r"(?:(?:re?formad|adicionad|[Dd]erogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
          # Y las que no dicen la parte y el verbo así: '51 Nota aclaratoria del
          # 08/feb/2012.', '241 Reforma publicada el 29 de diciembre de 1995.', '112
          # Reforma de la denominación del capitulo II, 15/abril/2013.', '148 Fracción
          # reforma el 15/abril/2013.', '161 Párrafo el 6/dic/2019.', '111 El 31 de
          # diciembre de 2007 fue reformado el acápite de la fracción X.'
-         r"|^\d{1,4}\s*(?:Nota\s+aclaratoria\s+del?\s+\d|Reforma\s+(?:de\s+la\s+denominaci[óo]n|publicada\s+el)\s|"
+         r"|" + _NUMERO_DE_NOTA + r"(?:Nota\s+aclaratoria\s+del?\s+\d|Reforma\s+(?:de\s+la\s+denominaci[óo]n|publicada\s+el)\s|"
          + _PARTE + r"\s+(?:reforma\s+)?el\s+\d{1,2}\s*/\s*[A-Za-z]{3}|"
          r"El\s+\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}\s+fue\s+(?:reformad|adicionad|derogad)[oa]\b|"
          # '77 El decreto publicado el 3 de diciembre de 1991 adicionó…', '225 La
@@ -301,7 +303,8 @@ def _por_renglones(paso):
 
 # Una nota al pie: su número (el que sigue al de la nota anterior, a veces sin
 # espacio: '346Párrafo adicionado…') y un texto con fecha o con la reforma.
-_INICIO_NOTA_RE = re.compile(r"(\d{1,4})\s*(?=[A-ZÁÉÍÓÚ“\"])")
+# O con un punto pegado entre el número y el texto ('37.Párrafo adicionado…').
+_INICIO_NOTA_RE = re.compile(r"(\d{1,4})(?:\.(?=[A-ZÁÉÍÓÚ]))?\s*(?=[A-ZÁÉÍÓÚ“\"])")
 _DICE_REFORMA_RE = re.compile(
     r"(?i)\b(?:1[89]\d\d|20\d\d)\b|/[a-z]{3}/|reformad|adicionad|derogad|modificad|decreto|reforma")
 # Una nota completa termina en punto, comilla o paréntesis, o en la fecha
@@ -517,7 +520,8 @@ def _sin_marca_tras_el_rotulo(texto: str) -> str:
 # ('…EDUCACIÓN PÚBLICA; 1', '…documentos:2', '…sindicatura.8', '…hombres;35'),
 # pegado al rótulo ('ARTÍCULO 40 TER3', 'ARTÍCULO 223 Undecies202', 'ARTÍCULO 5010')
 # o en un renglón propio tras el texto ('…el Presidente Municipal' / '1').
-_ROTULO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:\s*(?P<suf>[A-Za-z]{3,}))?)\s*$")
+# El sufijo puede llevar acento ('ARTÍCULO 33 Quáter70').
+_ROTULO_LLAMADA_RE = re.compile(r"^(?P<rot>(?:ART[ÍI]CULO|Art[íi]culo)\s+(?P<num>\d+)(?:\s*(?P<suf>[A-Za-záéíóúÁÉÍÓÚ]{3,}))?)\s*$")
 # El rótulo de un artículo con letra o con punto, y la llamada pegada ('Artículo
 # 8-A22', 'ARTICULO 38-E197', 'Artículo 24 B123', 'Artículo 41-I 268',
 # 'Artículo 34.16').
@@ -606,7 +610,13 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
 def _sigue_el_parrafo(sig: str) -> bool:
     """¿El renglón que sigue a la llamada continúa su párrafo? Sí, si abre en
     minúscula y no es un inciso ('h) La reglamentación…')."""
-    return bool(sig[:1].islower() and not _ABRE_ESTRUCTURA_RE.match(sig))
+    return bool(sig[:1].islower() and not _ABRE_ESTRUCTURA_RE.match(sig)
+                and not _FRACCION_I_CON_ELE_RE.match(sig))
+
+
+# La fracción I que el PDF escribe con una ele ('…las obligaciones siguientes:97' /
+# 'l. Registrar los datos…'): abre la fracción, no sigue el párrafo.
+_FRACCION_I_CON_ELE_RE = re.compile(r"l\.\s+[A-ZÁÉÍÓÚÑ]")
 
 
 _SIGNO_SUELTO_RE = re.compile(r"[.;:,]+")
