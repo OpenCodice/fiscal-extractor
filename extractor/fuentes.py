@@ -39,6 +39,11 @@ for _pem in sorted((Path(__file__).resolve().parent.parent / "certs").glob("*.pe
 
 _HREF_PDF = re.compile(r'href="([^"]+\.pdf)"', re.IGNORECASE)
 _HREF_PDF_CONSULTA = re.compile(r'href="([^"]+\.pdf(?:\?[^"]*)?)"', re.IGNORECASE)
+# Enlaces en un `onclick` en vez de un `href` (`<tr onclick="goToUrl('….pdf?v=…')">`,
+# Chiapas): la URL entre comillas dentro del atributo. Solo con `enlace_onclick`.
+_ONCLICK_PDF = re.compile(
+    r"""onclick\s*=\s*(?:"[^"]*?'([^'"]+\.pdf(?:\?[^'"]*)?)'[^"]*"|'[^']*?"([^'"]+\.pdf(?:\?[^'"]*)?)"[^']*')""",
+    re.IGNORECASE)
 _FECHA_NOMBRE = re.compile(r"(\d{2})(\d{2})(\d{4})\.pdf$", re.IGNORECASE)
 _FILA = re.compile(r"<tr\b.*?</tr>", re.IGNORECASE | re.DOTALL)
 _ANCLA = re.compile(r"""<a\s[^>]*?href=["']([^"']+)["'][^>]*>(.*?)</a>""",
@@ -139,7 +144,8 @@ def url_vigente(doc, leer=_leer_indice) -> str:
 
     Con `indice` + `texto_enlace` gana el href cuyo texto de ancla coincide;
     con `indice` + `patron` se resuelve contra los href de la página índice
-    (con `fila`, solo los del renglón de la tabla que nombra la ley);
+    (con `fila`, solo los del renglón de la tabla que nombra la ley; con
+    `enlace_onclick`, también los PDF de los atributos `onclick`);
     si no, es `doc.url` tal cual. `leer` es inyectable para tests.
     """
     if doc.indice and doc.texto_enlace:
@@ -165,7 +171,10 @@ def url_vigente(doc, leer=_leer_indice) -> str:
     sin_consulta = getattr(doc, "sin_consulta", False)
     href = (_HREF_PDF_CONSULTA if getattr(doc, "consulta", False) or sin_consulta
             else _HREF_PDF)
-    candidatos = [unescape(h) for h in href.findall(html) if patron.search(unescape(h))]
+    enlaces = href.findall(html)
+    if getattr(doc, "enlace_onclick", False):
+        enlaces += [a or b for a, b in _ONCLICK_PDF.findall(html)]
+    candidatos = [unescape(h) for h in enlaces if patron.search(unescape(h))]
     if not candidatos:
         raise LookupError(
             f"{doc.clave}: ningún PDF coincide con {doc.patron!r} en {doc.indice} "

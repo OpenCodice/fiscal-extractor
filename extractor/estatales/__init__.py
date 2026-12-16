@@ -75,7 +75,7 @@ def ley(estado: str, nombre: str, sigla: str, *, medio: str, indice: str | None 
         notas_en_linea: str | None = None,
         titulos_encabezado: tuple[str, ...] = (), consulta: bool = False,
         sin_consulta: bool = False, via_indice: str | None = None,
-        fila: str | None = None) -> Documento:
+        fila: str | None = None, enlace_onclick: bool = False) -> Documento:
     """Una ley estatal del registro. `huecos`: los PDF estatales suelen omitir
     los artículos derogados (ver `articulado.parse_texto`)."""
     if estado not in ENTIDADES:
@@ -86,7 +86,8 @@ def ley(estado: str, nombre: str, sigla: str, *, medio: str, indice: str | None 
         medio=medio, orden=orden, huecos=huecos, notas=notas, notas_previas=notas_previas,
         notas_en_linea=notas_en_linea,
         via=via, titulos_encabezado=titulos_encabezado, consulta=consulta,
-        sin_consulta=sin_consulta, via_indice=via_indice, fila=fila)
+        sin_consulta=sin_consulta, via_indice=via_indice, fila=fila,
+        enlace_onclick=enlace_onclick)
 
 
 def _modulos():

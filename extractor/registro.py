@@ -82,6 +82,11 @@ class Documento:
     # 'mx' solo para leer la página índice (su TLS no se verifica aquí, p. ej.
     # falta el certificado intermedio); los PDF se descargan directo.
     via_indice: str | None = None
+    # El índice enlaza el PDF en un `onclick` y no en un `href`
+    # (`<tr onclick="goToUrl('…/LEY_0003.pdf?v=…')">`, Chiapas): también cuentan
+    # como candidatos (con su consulta; `sin_consulta` la quita). Opcional para
+    # no cambiar qué enlaces ve el resto del corpus.
+    enlace_onclick: bool = False
 
 
 def _ley(clave, etiqueta, sigla, archivo, encabezado="", *, parser="articulado",
@@ -252,6 +257,8 @@ def a_dict(doc: Documento) -> dict:
         d["consulta"] = True
     if doc.sin_consulta:
         d["sin_consulta"] = True
+    if doc.enlace_onclick:
+        d["enlace_onclick"] = True
     return d
 
 
@@ -267,6 +274,7 @@ def de_dict(d: dict) -> Documento:
         notas_previas=d.get("notas_previas"),
         via=d.get("via"), via_indice=d.get("via_indice"), notas_en_linea=d.get("notas_en_linea"),
         consulta=bool(d.get("consulta")), sin_consulta=bool(d.get("sin_consulta")),
+        enlace_onclick=bool(d.get("enlace_onclick")),
     )
 
 
