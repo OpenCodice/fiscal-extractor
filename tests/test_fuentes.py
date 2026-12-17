@@ -83,3 +83,22 @@ def test_consulta_acepta_href_con_parametros_tras_pdf():
               medio="P.O.", indice="https://www.hcnl.gob.mx/leyes/", patron=r"CODIGO%20CIVIL")
     with pytest.raises(LookupError):
         url_vigente(sin, leer=lambda _u: html)
+
+
+def test_enlaces_de_nuevo_leon_con_espacio_en_la_consulta():
+    """El Congreso de Nuevo León rellena con un espacio el día de un solo dígito
+    («?2026-12- 9») y urllib rechaza esa URL: estas dos leyes van sin consulta."""
+    import urllib.request
+
+    from extractor.estatales import documentos, fuera
+    base = "https://www.hcnl.gob.mx/trabajo_legislativo/leyes/pdf/"
+    penal = "CODIGO%20PENAL%20PARA%20EL%20ESTADO%20DE%20NUEVO%20LEON.pdf"
+    fiscalia = ("LEY%20ORGANICA%20DE%20LA%20FISCALIA%20GENERAL%20DE%20JUSTICIA"
+                "%20DEL%20ESTADO%20DE%20NUEVO%20LEON.pdf")
+    html = f'<a href="{base}{penal}?2026-12- 9">PDF</a><a href="{base}{fiscalia}?2026-12- 3">PDF</a>'
+    docs = {d.clave: d for d in documentos(["nuevo-leon"])} | {c: d for c, (d, _) in fuera().items()}
+    for clave, archivo in (("nuevo-leon/codigo-penal", penal),
+                           ("nuevo-leon/ley-organica-de-la-fiscalia-general-de-justicia", fiscalia)):
+        url = url_vigente(docs[clave], leer=lambda *_: html)
+        assert url == base + archivo
+        urllib.request.Request(url)

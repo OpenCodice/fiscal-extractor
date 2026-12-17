@@ -60,7 +60,7 @@ LEYES = [
         "LEY%20ORGANICA%20DEL%20PODER%20LEGISLATIVO"),
     _nl("Ley Orgánica de la Fiscalía General de Justicia del Estado de Nuevo León", "LOFGJ NL",
         "LEY%20ORGANICA%20DE%20LA%20FISCALIA%20GENERAL%20DE%20JUSTICIA%20DEL%20ESTADO%20DE%20NUEVO%20LEON",
-        titulos_encabezado=_pie(314, "LXXIV")),
+        titulos_encabezado=_pie(314, "LXXIV"), sin_consulta=True),
     _nl("Ley Electoral para el Estado de Nuevo León", "LE NL",
         "LEY%20ELECTORAL%20PARA%20EL%20ESTADO%20DE%20NUEVO%20LEON"),
     _nl("Ley de Seguridad Pública para el Estado de Nuevo León", "LSP NL",
@@ -111,7 +111,7 @@ FUERA = [
      "su PDF ya se descarga (se ignora la consulta inválida del enlace); falta construirlo y auditarlo"),
     (
     _nl("Código Penal para el Estado de Nuevo León", "CP NL",
-            "CODIGO%20PENAL%20PARA%20EL%20ESTADO%20DE%20%20NUEVO%20LEON", _CODIGOS),
+            "CODIGO%20PENAL%20PARA%20EL%20ESTADO%20DE%20NUEVO%20LEON", _CODIGOS, sin_consulta=True),
      'un capítulo de delitos electorales (artículos 208 Bis a 208 Bis II, todos derogados) queda sin artículo y su encabezado se pierde, así que el texto no queda completo'),
     (
     _nl("Código de Procedimientos Civiles del Estado de Nuevo León", "CPC NL",
