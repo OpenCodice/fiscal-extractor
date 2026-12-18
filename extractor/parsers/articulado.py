@@ -939,6 +939,7 @@ _ABRE_ORACION_RE = re.compile(
     r"(?:El|La|Los|Las|Lo|Cuando|Para|En|Si|Se|Por|Con|Sin|Este|Esta|Estos|Estas|"
     r"Dicho|Dicha|Dichos|Dichas|Tratándose|Asimismo|Además|Todo|Toda|Cada|No)\s+\S")
 _MAX_OCUPA_RENGLON_CORTO = 0.5     # del ancho entre el margen izquierdo y el derecho
+_HUECO_PARRAFO_CERRADO = 20.0      # puntos libres antes del margen derecho
 
 
 _ROTULO_EPIGRAFE_RE = re.compile(
@@ -1224,6 +1225,20 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                     and not _ACABA_EN_CONJUNCION_RE.search(ra["texto"])
                     and not _ROTULO_ART_RE.match(ra["texto"])
                     and _ABRE_ORACION_RE.match(rb["texto"])):
+                return True
+            # Chiapas, Ley Orgánica de la Administración Pública
+            # (`Rasgo.PARRAFO_CERRADO_AL_PIE_CORTO`): el renglón que cierra su
+            # oración al pie de una página justificada y queda muy antes del
+            # margen ('…quienes se encargarán de verificarlo.' / 'Asimismo,
+            # serán responsables…') es el último de su párrafo: uno que siguiera
+            # se habría estirado hasta el margen, aunque la primera palabra de
+            # la página siguiente no quepa en el hueco.
+            if (lee(Rasgo.PARRAFO_CERRADO_AL_PIE_CORTO) and ra.get("justificada")
+                    and ra["margen"] and ra.get("x0") is not None and rb.get("x0") is not None
+                    and abs(rb["x0"] - ra["x0"]) < 2
+                    and ra["margen"] - ra["x1"] >= _HUECO_PARRAFO_CERRADO
+                    and re.search(r"[a-záéíóúüñ]\.$", ra["texto"])
+                    and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]+,?\s+[a-záéíóúüñ]", rb["texto"])):
                 return True
             # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre
             # la página lleva sangría ('…días-multa.' / '      Esta sanción se

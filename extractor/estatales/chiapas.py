@@ -87,15 +87,39 @@ def _numeral_tras_nota_con_su_texto(texto: str) -> str:
     return _NUMERAL_TRAS_NOTA.sub(r"\1\2 ", texto)
 
 
+# 'ART. 280-BIS.- AL PRESENTAR…', 'ART. 479-A.- EN LOS…', 'ART. 848 SEPTIMUS. EL
+# QUE…' (Código de Procedimientos Civiles): el rótulo abreviado de un artículo
+# con letra o con ordinal latino, justo tras su nota previa. La lectura común del
+# rótulo abreviado solo completa 'ART. 280.-' y 'ART. 224 BIS.-'; estos quedaban
+# dentro del artículo anterior. Va en las páginas (`pre_paginas`), como la lectura
+# común, para que la cobertura vea el mismo rótulo.
+_ROTULO_ABREVIADO_CON_LETRA = re.compile(
+    rf"(?m)^(\((?i:{_VERBO})[^()\n]*\)[ \t]*\n)ART\.[ \t]*"
+    r"(?=\d+(?:-[A-Z]{1,3}|[ \t]+[A-Z]{3,12})\.-?[ \t]+[A-ZÁÉÍÓÚÑ])")
+
+
+def _rotulo_abreviado_con_letra(texto: str) -> str:
+    return _ROTULO_ABREVIADO_CON_LETRA.sub(r"\1ARTÍCULO ", texto)
+
+
+def _rotulos_abreviados_con_letra(paginas: list[str]) -> list[str]:
+    return [_rotulo_abreviado_con_letra(p) for p in paginas]
+
+
 PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL,
                           pre_texto=(_verbo_suelto_tras_nota, _fraccion_derogada_en_su_renglon,
-                                     _numeral_tras_nota_con_su_texto))
+                                     _numeral_tras_nota_con_su_texto),
+                          pre_paginas=(_rotulos_abreviados_con_letra,))
 # El Código de Ejecución de Sanciones pone a cada artículo un epígrafe de una
 # oración en el renglón de su rótulo ('Artículo 213.- Impugnación de
 # constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
 PERFIL_POR_LEY = {
     "codigo-de-ejecucion-de-sanciones-penales-y-medidas-de-libertad-anticipada":
         PERFIL.con(Rasgo.ROTULO_EPIGRAFE_CON_GUION),
+    # Cierra párrafos al pie de la página en un renglón corto con punto, y la
+    # página siguiente abre otro sin espacio que medir (art. 14).
+    "ley-organica-de-la-administracion-publica":
+        PERFIL.con(Rasgo.PARRAFO_CERRADO_AL_PIE_CORTO),
 }
 
 
@@ -105,13 +129,33 @@ PERFIL_POR_LEY = {
 # párrafo más: la ley solo lee como notas las de reforma.
 NOTAS_SIN_INVALIDEZ = NOTAS_PREVIAS
 
+# La Ley de Desarrollo Constitucional en Materia de Gobierno y Administración
+# Municipal escribe además algunas notas sin paréntesis y con punto final, en su
+# propio renglón y antes de lo que anotan: 'Adición publicada mediante P.O. número
+# 033 de fecha 08 de mayo del año 2019.' (antes de la fracción XVI del 62 y del
+# 212 Bis), 'Adición publicada mediante P.O. número 233 de fecha 13 de julio del
+# año 2022. Decreto num. 153'.
+_SIN_PARENTESIS = (r"^(?:Adici[oó]n|Reforma|Derogaci[oó]n)\s+publicada\s+mediante\s+P\.\s?O\.\s+"
+                   r"n[uú]mero\s+\d+\s+de\s+fecha\s+\d{1,2}\s+de\s+[a-z]+\s+del\s+año\s+\d{4}\."
+                   r"(?:\s+Decreto\s+num\.\s+\d+)?$")
+NOTAS_PREVIAS_SIN_PARENTESIS = rf"{NOTAS_PREVIAS}|{_SIN_PARENTESIS}"
+
+# Código de Procedimientos Civiles: una nota sin el paréntesis de apertura, en su
+# renglón antes del rótulo que anota ('ADICIONADO, P.O. 27 DE JUNIO DE 2007)' /
+# 'ART. 1007.- DESAHOGADAS…').
+_SIN_ABRIR_CORTA = r"^(?:ADICIONAD|REFORMAD|DEROGAD)[OA]S?,\s+P\.\s?O\.\s+[^()\n]*\d{4}\)$"
+# Código Penal: la nota que anota un encabezado y lo nombra antes del verbo ('(Título
+# adicionado mediante P.O. Núm. 131 de fecha 14 de octubre de 2020. Decreto 005)' /
+# 'TÍTULO DÉCIMO BIS').
+_DE_ENCABEZADO = r"^\((?:T[íi]tulo|Cap[íi]tulo|Secci[oó]n|Libro)\s+(?i:adicionad|reformad|derogad)[oa]\b[^()\n]*\)$"
+
 
 def _chis(nombre: str, sigla: str, numero: str, **kw) -> object:
     kw.setdefault("notas", NOTAS)
+    kw.setdefault("notas_previas", NOTAS_PREVIAS)
     return ley("chiapas", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=rf"/LEY_{numero}\.pdf", orden="unico", enlace_onclick=True,
-               sin_consulta=True, notas_previas=NOTAS_PREVIAS,
-               notas_en_linea=NOTAS_EN_LINEA, **kw)
+               sin_consulta=True, notas_en_linea=NOTAS_EN_LINEA, **kw)
 
 
 LEYES = [
@@ -165,10 +209,12 @@ FUERA = [
            "CC Chis", "0003"),
      "El PDF viene casi todo en mayúsculas y agrupa bloques de artículos derogados en un solo párrafo («ARTÍCULO 114.- (DEROGADO…) ARTÍCULO 115.- …»): el extractor los absorbe en el artículo anterior y pega títulos entre artículos."),
     (_chis("Código Penal para el Estado de Chiapas",
-           "CP Chis", "0012"),
+           "CP Chis", "0012", notas=rf"{NOTAS}|{_DE_ENCABEZADO}",
+           notas_previas=rf"{NOTAS_PREVIAS}|{_DE_ENCABEZADO}"),
      "Una nota de reforma duplicada queda pegada al final del artículo 323, notas de títulos quedan entre los párrafos del 320 Sextus y hay notas con el paréntesis sin cerrar (374 y 433)."),
     (_chis("Código de Procedimientos Civiles para el Estado de Chiapas",
-           "CPC Chis", "0009"),
+           "CPC Chis", "0009", notas=rf"{NOTAS}|{_SIN_ABRIR_CORTA}",
+           notas_previas=rf"{NOTAS_PREVIAS}|{_SIN_ABRIR_CORTA}"),
      "Artículos que absorben al siguiente (280 y 479-A, cuyo rótulo es «ART.») y una fracción IV suelta en el 935."),
     (_chis("Código Fiscal del Estado de Chiapas",
            "CF Chis", "0007"),
@@ -177,7 +223,8 @@ FUERA = [
            "COPJ Chis", "0008"),
      "Una línea suelta «Párrafo tercero. Se Deroga» queda pegada como encabezado al final del artículo 2."),
     (_chis("Ley de Desarrollo Constitucional en Materia de Gobierno y Administración Municipal del Estado de Chiapas",
-           "LDCGAM Chis", "0073"),
+           "LDCGAM Chis", "0073", notas=rf"{NOTAS}|{_SIN_PARENTESIS}",
+          notas_previas=NOTAS_PREVIAS_SIN_PARENTESIS),
      "Notas de adición con punto final que quedan como texto del artículo 62 y un párrafo partido a media oración en el 57."),
     (_chis("Ley del Servicio Civil del Estado y los Municipios de Chiapas",
            "LSC Chis", "0058"),

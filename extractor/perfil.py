@@ -129,6 +129,12 @@ class Rasgo(Enum):
     NOTA_TRAS_DEROGA_DE_ENCABEZADO = "nota-tras-deroga-de-encabezado"
     # --- cortes de párrafo por la geometría ---------------------------------
     PARRAFO_SIN_PUNTO_AL_PIE = "parrafo-sin-punto-al-pie"
+    # El párrafo que cierra su oración al pie de la página en un renglón que
+    # queda muy antes del margen de una página justificada ('…quienes se
+    # encargarán de verificarlo.' / 'Asimismo, serán responsables…', Ley
+    # Orgánica de la Administración Pública de Chiapas, art. 14): un renglón que
+    # sigue en el siguiente se habría estirado hasta el margen.
+    PARRAFO_CERRADO_AL_PIE_CORTO = "parrafo-cerrado-al-pie-corto"
     # --- tablas sin bordes (Guanajuato) -------------------------------------
     # Una fila numerada de una tabla de dos columnas sin bordes cuyas dos
     # celdas dicen lo mismo y envuelven igual ('11. Dolores Hidalgo Cuna de la
