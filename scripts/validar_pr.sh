@@ -12,6 +12,7 @@
 #   TRABAJO                 directorio de trabajo (por omisión, uno temporal).
 #   CONSTITUCION_EXTRACTOR  checkout de constitucion-extractor (si no, se clona main).
 #   FISCAL_EXTRACTOR        checkout de fiscal-extractor (si no, se clona main).
+#   HISTORICO_EXTRACTOR     checkout de historico-extractor (si no, se clona main).
 #   GITHUB_OUTPUT           si existe, recibe `sha=<sha validado>`.
 #
 # Sale con 0 solo si todo pasó sobre ese sha. Cualquier otra cosa (un PR
@@ -90,11 +91,28 @@ corpus() {  # leyes con el parser del corpus fiscal, federal o estatal
     || { grep -E "FALLA|✗" "$trabajo/validar.log" | head -n 40; return 1; }
 }
 
+linea() {  # los commits del PR son los que da la rama de extracción
+  curl -fsSL --retry 3 -o "$trabajo/cronologia.json" \
+    https://raw.githubusercontent.com/OpenCodice/congreso-mexicano/main/cronologia/cpeum.json \
+    && (cd "$he" && PYTHONPATH="$he" python -m historico siguiente --repo "$datos" \
+          --extraccion origin/extraccion --cronologia "$trabajo/cronologia.json" \
+          --decretos "$trabajo/decretos" --comprobar "$desde" "$sha")
+}
+
+validador=""
 case "${repo#*/}" in
   constitucion-mexicana)
-    ce=$(extractor constitucion-extractor CONSTITUCION_EXTRACTOR)
-    paso "Invariantes de la CPEUM" constitucion . cpeum
-    validador="$ce/scripts/validar_commits.py" ;;
+    if [ "$base" = main ] && git -C "$datos" cat-file -e origin/extraccion 2>/dev/null; then
+      # main es la línea del tiempo (un commit por publicación del DOF) y la
+      # extracción vive en su rama: un PR a main solo puede traer lo que
+      # historico-extractor proyecta de ella, mensaje por mensaje.
+      he=$(extractor historico-extractor HISTORICO_EXTRACTOR)
+      paso "La línea del tiempo sale de la extracción" linea
+    else
+      ce=$(extractor constitucion-extractor CONSTITUCION_EXTRACTOR)
+      paso "Invariantes de la CPEUM" constitucion . cpeum
+      validador="$ce/scripts/validar_commits.py"
+    fi ;;
   leyes-estatales)
     ce=$(extractor constitucion-extractor CONSTITUCION_EXTRACTOR)
     fe=$(extractor fiscal-extractor FISCAL_EXTRACTOR)
@@ -115,7 +133,7 @@ case "${repo#*/}" in
     echo "::error::$repo no es un repo de datos conocido."; exit 1 ;;
 esac
 
-paso "Trailers de cada commit" python "$validador" "$datos" "$desde" "$sha"
+[ -z "$validador" ] || paso "Trailers de cada commit" python "$validador" "$datos" "$desde" "$sha"
 
 if [ "$rc" = 0 ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "sha=$sha" >> "$GITHUB_OUTPUT"
