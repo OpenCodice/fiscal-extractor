@@ -187,6 +187,69 @@ def _formulas_al_pie_con_la_anterior(paginas: list[str]) -> list[str]:
     return [_formula_al_pie_con_la_anterior(p) for p in paginas]
 
 
+_TITULO_SOLO = re.compile(r"^[ \t]*TITULO\s+[A-ZÁÉÍÓÚ]+(?:\s+[A-ZÁÉÍÓÚ]+)?[ \t]*$")
+_NOMBRE_MAYUSCULAS = re.compile(r"^[ \t]*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,]*[A-ZÁÉÍÓÚÑ][ \t]*$")
+_PARTE_NUMERADA = re.compile(r"^[ \t]*[IVX]{1,4}\.-\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,]*[A-ZÁÉÍÓÚÑ][ \t]*$")
+_CAPITULO = re.compile(r"^[ \t]*CAPITULO\s+[IVXL]+[ \t]*$")
+
+
+def _parte_del_titulo_con_su_nombre(pagina: str) -> str:
+    """Código Civil, Libro Cuarto: el Título Cuarto y el Sexto dividen los
+    efectos de las obligaciones en dos partes numeradas, y el PDF escribe esa
+    parte en su renglón dentro del bloque del encabezado ('TITULO CUARTO' /
+    'EFECTOS DE LAS OBLIGACIONES' / 'I.- EFECTOS DE LAS OBLIGACIONES ENTRE LAS
+    PARTES' / 'CUMPLIMIENTO DE LAS OBLIGACIONES' / 'CAPITULO I'; 'TITULO SEXTO'
+    / 'II.- EFECTOS … CON RELACION A TERCEROS' / 'CAPITULO I'). Es parte del
+    nombre del Título, no una fracción: sigue en el renglón anterior del mismo
+    bloque. Solo entre un 'TITULO <ordinal>' (o su nombre) y el 'CAPITULO' que
+    lo sigue, sin más que nombres en mayúsculas sin puntuación de por medio."""
+    lineas = pagina.split("\n")
+    salida: list[str] = []
+    for j, s in enumerate(lineas):
+        if (salida and _PARTE_NUMERADA.match(s)
+                and (_TITULO_SOLO.match(salida[-1])
+                     or (len(salida) > 1 and _TITULO_SOLO.match(salida[-2])
+                         and _NOMBRE_MAYUSCULAS.match(salida[-1])))):
+            resto = lineas[j + 1:j + 4]
+            hasta = next((k for k, r in enumerate(resto) if _CAPITULO.match(r)), None)
+            if hasta is not None and all(_NOMBRE_MAYUSCULAS.match(r) for r in resto[:hasta]):
+                salida[-1] = salida[-1].rstrip() + " " + s.strip()
+                continue
+        salida.append(s)
+    return "\n".join(salida)
+
+
+def _partes_del_titulo_con_su_nombre(paginas: list[str]) -> list[str]:
+    return [_parte_del_titulo_con_su_nombre(p) for p in paginas]
+
+
+_TITULO_CON_SU_PARTE = re.compile(
+    r"(?m)^([ \t]*TITULO\s+[A-ZÁÉÍÓÚ]+(?:\s+[A-ZÁÉÍÓÚ]+)?)[ \t]+([IVX]{1,4}\.-[ \t])")
+
+
+def _titulo_y_su_parte_en_renglones(texto: str) -> str:
+    """Cuando la parte numerada sigue en el renglón del rótulo ('TITULO SEXTO
+    II.- EFECTOS DE LAS OBLIGACIONES CON RELACION A TERCEROS', por el paso de
+    página anterior), el parser la lee como el nombre del Título en su propio
+    renglón, que es como reconoce el rótulo."""
+    return _TITULO_CON_SU_PARTE.sub(r"\1\n\2", texto)
+
+
+_NOTA_PARTIDA_PEGADA_AL_ROTULO = re.compile(
+    r"(?m)^([ \t]*\(SE DEROGA MEDIANTE P\.\s?O\.[^()\n]*\bDE)[ \t]*\n[ \t]*(\d{4})"
+    r"(ART[ÍI]CULO\s+\d)")
+
+
+def _nota_pegada_al_rotulo_siguiente(texto: str) -> str:
+    """Ley de Salud, capítulos II y II (A) del Título Décimo Primero: la nota
+    previa de cada 125 derogado sigue en el renglón de abajo con su año, y el PDF
+    pega a ese año el rótulo del artículo siguiente ('(SE DEROGA MEDIANTE P.O. NUM.
+    214-3ª. SECCIÓN DE FECHA 16 DE DICIEMBRE DE' / '2015ARTÍCULO 125 BIS.- SE
+    DEROGA'). El año es de la nota, que vuelve a un renglón, y el rótulo abre el
+    suyo: sin eso el 125 absorbía del 125 Bis al 125 Quinque."""
+    return _NOTA_PARTIDA_PEGADA_AL_ROTULO.sub(r"\1 \2\n\3", texto)
+
+
 # 'CAPÍTULO II' / 'DESAPARICIÓN FORZADA' / 'DE PERSONAS' / 'Se deroga' / '(Se deroga
 # Periódico Oficial No. 189 … de 2009)' / 'Artículo 416.- Se deroga.' (Código
 # Penal): la nota tras la marca del capítulo es la nota previa del artículo.
@@ -217,6 +280,12 @@ PERFIL_POR_LEY = {
     # 275; 'DE LA FIJACION DE LA LITIS.', antes del 278).
     "codigo-de-procedimientos-civiles":
         PERFIL.con(Rasgo.ENCABEZADO_A_MEDIA_ORACION, Rasgo.EPIGRAFE_MAYUSCULAS_CON_PUNTO),
+    # 'TITULO SEXTO' / 'II.- EFECTOS DE LAS OBLIGACIONES CON RELACION A TERCEROS'
+    # / 'CAPITULO I' (antes del 2036 y del 2137).
+    # '…DE DICIEMBRE DE' / '2015ARTÍCULO 125 BIS.- SE DEROGA' (125 a 125 Quinque).
+    "ley-de-salud": PERFIL.con(pre_texto=(_nota_pegada_al_rotulo_siguiente,)),
+    "codigo-civil": PERFIL.con(pre_paginas=(_partes_del_titulo_con_su_nombre,),
+                               pre_texto=(_titulo_y_su_parte_en_renglones,)),
 }
 
 

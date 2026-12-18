@@ -106,7 +106,13 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 ORDINALES_ESTATAL = (ORDINALES + "|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
                      "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Septendecies|Octodecies|Quinques|"
-                     "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Vicies")
+                     "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Vicies|"
+                     # Ley de Salud de Chiapas: del 117 Quattuor al 117 Quadraginta Octo
+                     # (y su errata 'Qaudraginta') y del 125 Quattour al 125 Triginta Duo
+                     # (las unidades tras 'Viginti', 'Triginta' y 'Quadraginta' son el numeral).
+                     "Quattuor|Quattour|Quinque|Sex|Septemdecim|Septem|Octo|Novem|Decem|Undecim|Duodecem|Tredecim|"
+                     "Quattuordecim|Quindecim|Sedecim|Septedecim|Duodeviginti|Undeviginti|"
+                     "Viginti|Triginta|Quadraginta|Qaudraginta")
 ARTICULO_ESTATAL_RE = re.compile(
     r"^[\"“]?(?:Art[íi]culo|ART[IÍ]CULO|\(SIC\)(?=\s+\d+\s+[A-ZÁÉÍÓÚÑ]+\s*\.-)|Art(?=\.\s*\d+(?:\s+[A-Za-z]+)?\.(?:\s|$)|\.\s*\d+\s+\((?:DEROGAD|Derogad)|\.\s*\d+\.-\s?\(\s?(?:DEROGAD|Derogad))|(?:Art[íi]culos|ART[IÍ]CULOS)(?=\s+\d+\s*[oº°]?\.-?\s))\.?\s+(\d{1,3}(?:,\d{3})+|\d+)\s*(?:/[oº°]|[oº°])?\.?"  # "Artículo"/"ARTÍCULO" + número ('2/o' de la Ley Orgánica del Ejército)
 
@@ -114,7 +120,7 @@ ARTICULO_ESTATAL_RE = re.compile(
     r"([A-ZÑ]|[a-zñ](?=\.-|-\d{1,2}\.-|\.(?:\s+[A-ZÁÉÍÓÚÑ]|$)|\s\(sic\)\.-))(?![A-Za-zñ]))?"  # letra "-A", " A." (118 A.) o "132G."; "142-Ñ"; "149.-a.-" (Guanajuato)
     r"(?:-(\d{1,2})(?=[\s.\-(]|$))?"                 # numeral con guion: "58-1", "195-L-4"
     rf"(?:[\s.\-]+(?i:({ORDINALES_ESTATAL}))"         # ordinal
-    r"(?:(?:[\s\-]+|\.\s?|(?=\d))(\d+|(?i:uno|dos|tres)|[IVX]{1,4}(?=\s*[.\-]|,\s+\((?:DEROGAD|Derogad)))(?:\s+([A-Z])(?=[.\-]|\s*$))?"  # numeral ("Bis 1", "Bis. 3", "Ter2", "Bis Uno") y letra ("Bis 35 A.-")
+    r"(?:(?:[\s\-]+|\.\s?|(?=\d))(\d+|(?i:uno|dos|tres)|(?i:(?<=viginti\s)|(?<=triginta\s)|(?<=quadraginta\s)|(?<=qaudraginta\s))(?i:unus|duo|ter|quattuor|quattour|quinque|sex|septem|octo|novem)|[IVX]{1,4}(?=\s*[.\-]|,\s+\((?:DEROGAD|Derogad)))(?:\s+([A-Z])(?=[.\-]|\s*$))?"  # numeral ("Bis 1", "Bis. 3", "Ter2", "Bis Uno") y letra ("Bis 35 A.-")
     r"|-([A-Z]|[a-zñ](?=\.-|\.(?:\s+[A-ZÁÉÍÓÚÑ]|$)))(?=[.\-]|\s|$))?)?"  # letra pegada al ordinal: "221 BIS-A.-", "235 ter-a.-"
     r"(?:\s\(sic\)(?=\.-))?"                         # "99-y (sic).-": el PDF marca su propia errata
     r"(?:\s*\.?\s?[-–]?\.?(?:\s|$|(?=\())|\.-(?=\S)"   # separador final ("29 BIS. - ", "137-.", "209 TER. – " o ".-" pegado)
