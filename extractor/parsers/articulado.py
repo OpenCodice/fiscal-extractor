@@ -923,6 +923,7 @@ def _fraccion_consecutiva(crudos: list, a: int, siguiente: str, atras: int = 12)
         if previa:
             return previa.group(2) == m.group(2) and _de_romano(previa.group(1)) == n - 1
     return False
+_INCISO_DE_LETRA_CON_PUNTO_RE = re.compile(r"^[a-zñ]\.\s+[A-ZÁÉÍÓÚÑ]")
 _FRACCION_O_INCISO_RE = re.compile(r"^(?:[IVXL]{1,6}\.|[a-zñ]\))\s+[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]")
 # Renglón de una lista numerada a varias columnas ('1.- Abalá 28.- Dzilam de
 # 54.- Muxupip 81.- Tekom'): al menos tres entradas 'N.- Nombre' en el renglón.
@@ -1116,6 +1117,18 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
             if kb != ka + 1:
                 return None
             salto = rb["top"] - ra["top"]
+            # Puebla (`Rasgo.INCISO_DE_LETRA_TRAS_CIERRE`): 'a. …; o' / 'b. Por…'.
+            if (lee(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE) and salto > 0
+                    and _CIERRA_RE.search(ra["texto"])
+                    and _INCISO_DE_LETRA_CON_PUNTO_RE.match(rb["texto"])):
+                return True
+            # Chiapas (`Rasgo.SALTO_FORZADO_A_MEDIA_ORACION`): '…que la haya
+            # compartido' / 'puede decidir…', con el espacio de un párrafo.
+            if (lee(Rasgo.SALTO_FORZADO_A_MEDIA_ORACION)
+                    and _INTERLINEADO_PARRAFO * paso <= salto < 2 * paso
+                    and re.search(r"(?:^|\s)[a-záéíóúüñ]{2,}$", ra["texto"])
+                    and re.match(r"[a-záéíóúüñ]{2,}\s", rb["texto"])):
+                return False
             # El Presupuesto (`sangria_abre`): el renglón con la sangría de
             # párrafo abre uno, haya o no más espacio que entre renglones.
             if (izquierdo is not None and salto > 0

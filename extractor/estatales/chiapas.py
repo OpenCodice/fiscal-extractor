@@ -157,7 +157,9 @@ PERFIL_POR_LEY = {
     # 'Título Décimo Tercero' / 'De los Fondos de Ayuda Federal.' / 'Capítulo I':
     # el nombre del Título cierra con punto (antes del 170).
     "ley-del-sistema-estatal-de-seguridad-publica":
-        PERFIL.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO),
+        PERFIL.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
+                   # '…que la haya compartido' / 'puede decidir…' (156).
+                   Rasgo.SALTO_FORZADO_A_MEDIA_ORACION),
     # Todo en mayúsculas: la cita 'TITULO TERCERO.' que cierra un párrafo
     # (37, 521) y los epígrafes con punto ('EXCEPCIONES DILATORIAS.', antes del
     # 275; 'DE LA FIJACION DE LA LITIS.', antes del 278).

@@ -851,6 +851,8 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRA
 # fracción, y el rótulo quedaba como último párrafo del artículo anterior.
 PERFIL_POR_LEY = {
     "ley-del-notariado": PERFIL.con(Rasgo.ROTULO_DE_LETRA_CON_PUNTO),
+    # 'a. A través de la Plataforma Nacional; o' / 'b. Por correo…' (82).
+    "ley-de-transparencia-y-acceso-a-la-informacion-publica": PERFIL.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE),
 }
 
 def _pue(nombre: str, sigla: str, busqueda: str, archivo: str, **kw) -> object:

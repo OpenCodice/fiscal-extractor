@@ -175,6 +175,18 @@ class Rasgo(Enum):
     # 213.- Impugnación de constancias en Trabajo a Favor de la Comunidad.'),
     # que cierra antes del margen: es su propio párrafo, como con '.'.
     ROTULO_EPIGRAFE_CON_GUION = "rotulo-epigrafe-con-guion"
+    # El salto de renglón forzado a media oración, con el espacio de un párrafo
+    # debajo: el renglón corto acaba en una palabra sin puntuación y el
+    # siguiente sigue en minúscula ('…Solo el Centro de Comando y Control que la
+    # haya compartido' / 'puede decidir sobre su actualización…', Ley del
+    # Sistema Estatal de Seguridad Pública, 156): es el mismo párrafo.
+    SALTO_FORZADO_A_MEDIA_ORACION = "salto-forzado-a-media-oracion"
+    # --- cortes de párrafo por la geometría (Puebla) ------------------------
+    # El inciso de letra con punto ('b. Por correo electrónico…') tras el
+    # renglón que cierra el anterior ('a. A través de la Plataforma Nacional;
+    # o', Ley de Transparencia, 82) abre su párrafo aunque el espacio entre
+    # ambos (1.4 veces el interlineado) no llegue al de un párrafo.
+    INCISO_DE_LETRA_TRAS_CIERRE = "inciso-de-letra-tras-cierre"
     # --- encabezados (Jalisco, Chiapas) ------------------------------------
     # El nombre de un encabezado en caja normal que cierra con punto, bajo un
     # rótulo en MAYÚSCULAS ('CAPÍTULO I' / 'Ataques a las Vías de
