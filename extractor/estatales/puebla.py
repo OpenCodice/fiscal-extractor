@@ -24,7 +24,9 @@ _BUSCAR = "https://ojp.puebla.gob.mx/legislacion-del-estado/itemlist/search?sear
 # de la página: '11 Fracción reformada el 14/oct/2022.', '485 Artículo derogado
 # el 28/mar/2016.', '4 Articulo reformado el 27/dic/1994 y derogado el
 # 29/dic/2017' (a veces sin acento ni punto final).
-_PARTE = (r"(?:Art[íi]culos?|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartados?|Denominaci[óo]n|"
+# También con la errata 'Articula' ('27 Articula derogado el 29/dic/2017.', Ley
+# de Responsabilidades de los Servidores Públicos, art. 55).
+_PARTE = (r"(?:Art[íi]cul(?:os?|a)|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|Apartados?|Denominaci[óo]n|"
           r"Cap[íi]tulos?|T[íi]tulos?|Secci[óo]n(?:es)?|Libros?|Ep[íi]grafe|Letras?|Numeral(?:es)?|"
           r"Rubro|Transitorios?|Disposici[óo]n|Nombre|Base|Texto|Ac[áa]piter?|Punto)")
 # El PDF trae también el número pegado ('429Párrafo reformado…'), el ordinal del
@@ -396,6 +398,22 @@ _ENCABEZADO_RE = re.compile(r"(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[Ó
 _ALCANCE_DEL_ENCABEZADO = 80
 
 
+def _nota_de_rotulo_con_marca(s: str, salida: list) -> dict | None:
+    """La nota cuya marca va pegada al rótulo de un encabezado en su página
+    ('TÍTULO CUARTO53' / 'Se deroga.' / 'Artículo 8154', con la nota '53
+    Articulo derogado el 29/dic/2017.' al fondo) es de ese encabezado aunque su
+    texto diga 'Articulo' (Ley de Responsabilidades de los Servidores Públicos,
+    antes del 81). Solo con el rótulo completo y la marca pegada a él."""
+    n = _INICIO_NOTA_RE.match(s)
+    if not (n and re.match(NOTAS, s) and _DICE_REFORMA_RE.search(s[n.end():])):
+        return None
+    for k in range(len(salida) - 1, max(-1, len(salida) - 1 - _ALCANCE_DEL_ENCABEZADO), -1):
+        e = _ENCABEZADO_EN_UN_RENGLON_RE.match(salida[k].strip())
+        if e and e["marca"] == n[1] and not e["nombre"] and not e["guion"]:
+            return {"n": n[1]}
+    return None
+
+
 def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
     """La nota al pie de un encabezado ('133 Denominación reformada el
     04/feb/2011') va al fondo de la página, dentro del texto del artículo que
@@ -408,7 +426,7 @@ def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
     i = 0
     while i < len(lineas):
         s = lineas[i].strip()
-        m = _NOTA_DE_ENCABEZADO_RE.match(s)
+        m = _NOTA_DE_ENCABEZADO_RE.match(s) or _nota_de_rotulo_con_marca(s, salida)
         if not m:
             salida.append(lineas[i])
             i += 1

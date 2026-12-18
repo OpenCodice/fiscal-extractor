@@ -1904,8 +1904,16 @@ _NOTA_SIN_APERTURA_RE = re.compile(
 _FECHA_FINAL_RE = re.compile(r"\b(?:1[89]|20)\d\d\s*$")
 
 
+# El número de decreto entre paréntesis, pegado al año de la fecha, que el PDF
+# deja como el único paréntesis de cierre de la nota: '(ULTIMA REFORMA PUBLICADA
+# MEDIANTE P.O. NÚM. 217 … DE 2015(DECRETO NUM. 042)' (Código Penal de Chiapas,
+# antes del 375 y en el 433). Ese paréntesis cierra también la nota.
+_DECRETO_PEGADO_RE = re.compile(r"(?<=\b(?:19|20)\d\d)\((?=DECRETO\s+NUM\.?\s*\d+\)\s*$)")
+
+
 def _parentesis_cerrados(texto: str) -> bool:
-    abiertos = texto.count("(") + bool(_NOTA_SIN_APERTURA_RE.match(texto.lstrip()))
+    abiertos = (texto.count("(") + bool(_NOTA_SIN_APERTURA_RE.match(texto.lstrip()))
+                - len(_DECRETO_PEGADO_RE.findall(" ".join(texto.split()))))
     return abiertos <= texto.count(")") or bool(_FECHA_FINAL_RE.search(texto))
 
 
