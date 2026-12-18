@@ -104,7 +104,36 @@ _ROTULO_ABREVIADO_CON_LETRA = re.compile(
 _ROTULO_ABREVIADO_SIN_PUNTO = re.compile(r"(?m)^ART[ \t]+(?=\d+\.-[ \t]+[A-ZÁÉÍÓÚÑ])")
 
 
+# 'ART. 157 (SIC).- DECLARADA LA NULIDAD…' entre el 256 Bis y el 258, 'ART. 1392
+# (SIC).-' antes del 1392, 'ART. 1403 (SIC).-' entre el 1492 y el 1494, 'ART. 1662
+# (SIC).-' entre el 1691 y el 1693 (Código Civil): el PDF señala él mismo la
+# errata del número. Sin leer el rótulo abreviado, el artículo quedaba dentro del
+# anterior. Se lee como 'ARTÍCULO 157 (SIC).-', y la lectura común de la errata
+# señalada (`Rasgo.SIC_ES_EL_ESPERADO`) le da el número esperado solo si el
+# rótulo siguiente es el que le sigue.
+# Solo donde falta un número entre el rótulo anterior y el siguiente de la misma
+# página: 'ART. 2769 (SIC).-' tras el 2769 y antes del 2770 no ocupa ningún hueco y
+# se queda como está, texto del 2769.
+_ROTULO_ABREVIADO_SIC = re.compile(r"^ART\.[ \t]*(\d+)[ \t]*\(SIC\)[ \t]*\.-[ \t]+[A-ZÁÉÍÓÚÑ]")
+_NUMERO_DE_ROTULO = re.compile(r"^(?:ART\.?|ART[ÍI]CULO)[ \t]*(\d+)\b(?![ \t]*\(SIC\))")
+
+
+def _rotulo_abreviado_sic(texto: str) -> str:
+    lineas = texto.split("\n")
+    for i, ln in enumerate(lineas):
+        if not _ROTULO_ABREVIADO_SIC.match(ln.strip()):
+            continue
+        antes = next((int(m[1]) for x in reversed(lineas[:i])
+                      if (m := _NUMERO_DE_ROTULO.match(x.strip()))), None)
+        despues = next((int(m[1]) for x in lineas[i + 1:]
+                        if (m := _NUMERO_DE_ROTULO.match(x.strip()))), None)
+        if antes is not None and despues is not None and despues == antes + 2:
+            lineas[i] = re.sub(r"^([ \t]*)ART\.[ \t]*", r"\1ARTÍCULO ", ln)
+    return "\n".join(lineas)
+
+
 def _rotulo_abreviado_con_letra(texto: str) -> str:
+    texto = _rotulo_abreviado_sic(texto)
     texto = _ROTULO_ABREVIADO_SIN_PUNTO.sub("ARTÍCULO ", texto)
     return _ROTULO_ABREVIADO_CON_LETRA.sub(r"\1ARTÍCULO ", texto)
 
