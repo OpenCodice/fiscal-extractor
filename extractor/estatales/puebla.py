@@ -928,3 +928,12 @@ _A_LEYES = {
 }
 LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
 FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-18): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "puebla/codigo-civil",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
