@@ -35,7 +35,11 @@ _PARTE = (r"(?:Art[íi]cul(?:os?|a)|Fracci[óo]n(?:es)?|P[áa]rrafos?|Incisos?|A
 _PARRAFO_ORDINAL = r"(?:Primer|Segundo|Tercer|Cuarto|Quinto|Sexto|[ÚU]ltimo)\s+p[áa]rrafo"
 # A veces con un punto pegado tras el número ('37.Párrafo adicionado el 10/sep/2018.').
 _NUMERO_DE_NOTA = r"^\d{1,4}(?:\.(?=[A-ZÁÉÍÓÚ]))?\s*"
-NOTAS = (_NUMERO_DE_NOTA + r"(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*\s+"
+# La parte puede llevar a qué pertenece ('42 Denominación del Capítulo modificado
+# el 1/jul/1994.', '321 Denominación del capítulo reformada el 02/sep/1998.').
+_DE_LA_PARTE = r"(?:\s+del?\s+(?:la\s+)?(?i:" + _PARTE + r")(?:\s+[IVXLC]+)?)?,?"
+NOTAS = (_NUMERO_DE_NOTA + r"(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*"
+         + _DE_LA_PARTE + r"\s+"
          r"(?:(?:re?formad|adicionad|[Dd]erogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
          # Y las que no dicen la parte y el verbo así: '51 Nota aclaratoria del
          # 08/feb/2012.', '241 Reforma publicada el 29 de diciembre de 1995.', '112
@@ -388,7 +392,7 @@ def _notas_al_pie_tras_el_parrafo(lineas: list) -> list:
 
 _NOTA_DE_ENCABEZADO_RE = re.compile(
     r"(?P<n>\d{1,4})\s*(?:Denominaci[óo]n|Cap[íi]tulo|T[íi]tulo|Secci[óo]n|Libro)\b.*?"
-    r"\b(?:reformad|adicionad|derogad)")
+    r"\b(?:reformad|adicionad|derogad|modificad)")
 _ENCABEZADO_O_ROTULO_RE = re.compile(
     r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d|(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION|"
     r"Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\b")
@@ -396,6 +400,15 @@ _ENCABEZADO_RE = re.compile(r"(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[Ó
                             r"Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\s+\S")
 # Hasta dónde se busca hacia atrás el encabezado de una nota: su misma página.
 _ALCANCE_DEL_ENCABEZADO = 80
+
+
+# El nombre de un encabezado derogado ('SECCIÓN QUINTA473' / 'Sección derogada',
+# Código Civil, antes del 3318) empieza como un encabezado, pero es su nombre.
+_NOMBRE_DEROGADO_RE = re.compile(r"(?:Secci[óo]n|Cap[íi]tulo|T[íi]tulo|Libro)\s+derogad[oa]\.?")
+
+
+def _abre_encabezado_o_rotulo(s: str) -> bool:
+    return bool(_ENCABEZADO_O_ROTULO_RE.match(s)) and not _NOMBRE_DEROGADO_RE.fullmatch(s)
 
 
 def _nota_de_rotulo_con_marca(s: str, salida: list) -> dict | None:
@@ -444,7 +457,7 @@ def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
             if not marca.fullmatch(salida[k].strip()) or _ROTULO_SOLO_RE.match(salida[k].strip()):
                 continue
             sig = next((x.strip() for x in salida[k + 1:] if x.strip()), "")
-            if _ENCABEZADO_O_ROTULO_RE.match(sig) or _NOTA_DE_ENCABEZADO_RE.match(sig):
+            if _abre_encabezado_o_rotulo(sig) or _NOTA_DE_ENCABEZADO_RE.match(sig):
                 destino = k + 1
             elif _ENCABEZADO_RE.match(salida[k].strip()):
                 # La marca va en el rótulo ('CAPÍTULO IV 212' / 'DE LOS FRENTES'):
@@ -452,10 +465,10 @@ def _nota_de_encabezado_con_su_encabezado(lineas: list) -> list:
                 # encabezado o en el artículo.
                 fin = k + 1
                 while (fin < len(salida) and fin - k <= 3 and salida[fin].strip()
-                       and not _ENCABEZADO_O_ROTULO_RE.match(salida[fin].strip())
+                       and not _abre_encabezado_o_rotulo(salida[fin].strip())
                        and not _INICIO_NOTA_RE.match(salida[fin].strip())):
                     fin += 1
-                if fin < len(salida) and (_ENCABEZADO_O_ROTULO_RE.match(salida[fin].strip())
+                if fin < len(salida) and (_abre_encabezado_o_rotulo(salida[fin].strip())
                                           or _NOTA_DE_ENCABEZADO_RE.match(salida[fin].strip())):
                     destino = fin
             break
@@ -818,8 +831,9 @@ def _ordinal_separado(texto: str) -> str:
 
 # Cada PDF abre con la portada, una tabla de reformas y un índice de la ley
 # ('ARTÍCULO 13 ........ 20'): la ley empieza en el primer artículo con texto.
+# El encabezado derogado se llama 'Sección derogada' (Código Civil, antes del 3318).
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRADA_CON_FECHA,
-                          Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA,
+                          Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA, Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO,
                           pre_paginas=(_por_renglones(_notas_al_pie_tras_el_parrafo),
                                        _por_renglones(_nota_tras_su_llamada),
                                        _por_renglones(_nota_de_encabezado_con_su_encabezado)),

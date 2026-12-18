@@ -127,6 +127,13 @@ class Rasgo(Enum):
     # una ley donde casi todo artículo lleva el suyo, aunque lleve un verbo en
     # futuro ('Normas administrativas … que se podrán emitir').
     EPIGRAFE_CON_VERBO_EN_FUTURO = "epigrafe-con-verbo-en-futuro"
+    # El mismo epígrafe corto, envuelto en dos renglones o con la nota de
+    # reforma del artículo entre él y el rótulo.
+    EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO = "epigrafe-en-futuro-envuelto-o-anotado"
+    # --- encabezados derogados (Puebla) --------------------------------------
+    # El nombre 'Sección derogada' (sin fecha) bajo el rótulo de un encabezado
+    # derogado, con el artículo debajo: es su nombre, no una nota de reforma.
+    NOMBRE_DEROGADO_DE_ENCABEZADO = "nombre-derogado-de-encabezado"
     # --- notas dentro de un bloque de encabezado (Veracruz) ------------------
     # La marca 'Se deroga' de un capítulo derogado, sin punto, y debajo la nota
     # previa completa del primer artículo ('(DEROGADO, 4 DE FEBRERO DE 2025)' /

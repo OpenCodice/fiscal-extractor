@@ -29,7 +29,11 @@ MEDIO = "Periódico Oficial del Gobierno del Estado de Guanajuato"
 # La tabla de municipios y cabeceras (Ley para el Gobierno y Administración de
 # los Municipios, art. 10) no tiene bordes; en la fila 11 las dos celdas dicen
 # lo mismo y envuelven igual, y salen intercaladas por renglones.
+# Lo mismo con el epígrafe envuelto en dos renglones, o con la nota de reforma
+# del artículo entre el epígrafe y su rótulo (Código Territorial, arts. 41,
+# 73 bis 4, 148 y 470).
 PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO,
+                          Rasgo.EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO,
                           Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA)
 _LEYES = "https://www.congresogto.gob.mx/leyes"
 _CODIGOS = "https://www.congresogto.gob.mx/codigos"

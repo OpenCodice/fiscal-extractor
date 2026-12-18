@@ -2527,12 +2527,26 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             return False
         renglones = []
         corte = None
+        tras_nota = False
         for j in range(i, len(lineas)):
             s = lineas[j].strip()
             if j > i and (abre_articulo(s, j) or _es_encabezado(s) or es_nota_bloque(s)):
                 corte = s if abre_articulo(s, j) else None
+                tras_nota = corte is None and es_nota_bloque(s) and nota_y_articulo(j - 1)
                 break
             renglones.append(s)
+        # Guanajuato (`Rasgo.EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO`): el mismo
+        # epígrafe corto con verbo en futuro, envuelto en dos renglones
+        # ('Acciones de desarrollo urbano que contendrán' / 'los programas
+        # estatal y municipales') o con la nota de reforma del artículo entre él
+        # y el rótulo ('Capítulos que contendrán los programas' / '(REFORMADO,
+        # P.O. …)' / 'Artículo 41.').
+        if (lee(Rasgo.EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO) and usa_epigrafes()
+                and (corte is not None or tras_nota)
+                and 1 <= len(renglones) <= 2 and all(renglones)
+                and len(" ".join(renglones).split()) <= EPIGRAFE_MAX_PALABRAS
+                and not any(re.search(r"[.;:,]", r) for r in renglones)):
+            return False
         # Guanajuato (`Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO`): en una ley donde casi
         # todo artículo lleva epígrafe, el de un renglón justo encima del artículo
         # puede llevar un verbo en futuro ('Normas administrativas de observancia
@@ -2629,6 +2643,15 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             if estricto and len(partes) < MAX_LINEAS_NOMBRE and nombre_suelto(
                     stripped, continuacion=bool(partes)) and desemboca_en_articulo(i):
                 pendiente = (nivel, encabezado, partes + [stripped])
+                continue
+            # Puebla (`Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO`): el encabezado derogado
+            # lleva por nombre 'Sección derogada', sin fecha ('SECCIÓN QUINTA473' /
+            # 'Sección derogada' / su nota al pie / 'Artículo 3318'), que tiene
+            # forma de nota de reforma pero es su nombre.
+            if (lee(Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO) and not partes
+                    and re.fullmatch(r"(?:Secci[óo]n|Cap[íi]tulo|T[íi]tulo|Libro)\s+derogad[oa]\.?", stripped)
+                    and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO, solo_estructura=True)):
+                pendiente = (nivel, encabezado, [stripped])
                 continue
             # Federal: el nombre en mayúsculas que envuelve y cierra con punto
             # ('DE LAS AUTORIDADES … DE LA AGROINDUSTRIA DE' / 'LA CAÑA DE
