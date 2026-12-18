@@ -202,6 +202,11 @@ class Rasgo(Enum):
     # reforma y el artículo) debajo (Código de Procedimientos Civiles de
     # Chiapas, todo en mayúsculas).
     EPIGRAFE_MAYUSCULAS_CON_PUNTO = "epigrafe-mayusculas-con-punto"
+    # El epígrafe de una letra con punto y un nombre en caja normal, sin
+    # puntuación final ('A. Testimonios', 'B. Copias Certificadas', 'C.
+    # Certificaciones', Ley del Notariado de Puebla): un rótulo, aunque su
+    # letra (C, D, L, M) sea también un numeral romano de fracción.
+    ROTULO_DE_LETRA_CON_PUNTO = "rotulo-de-letra-con-punto"
 
 
 @dataclass(frozen=True)

@@ -573,6 +573,8 @@ _CITA_ANTES_RE = re.compile(r"(?i)\b(?:art[íi]culos?|fracci[óo]n(?:es)?|p[áa]
 # disposiciones contenidas en el' / 'Capítulo II del Título Séptimo de este
 # Código.214'): no es un encabezado, y su llamada es de texto.
 _CITA_DE_ENCABEZADO_RE = re.compile(r"(?:Cap[íi]tulo|T[íi]tulo|Secci[óo]n|Libro)\s+\S+\s+de(?:l|\s+la|\s+los|\s+las)?\s+\S")
+# La ley misma, que no lleva número ('…de esta Ley 187': el número es la llamada).
+_ESTA_LEY_RE = re.compile(r"\b(?:[Ee]sta|[Ll]a\s+presente)\s+Ley$")
 # Hasta dónde se busca hacia atrás la llamada de una nota: su página y la anterior.
 _ALCANCE_DE_LA_LLAMADA = 160
 
@@ -625,7 +627,9 @@ def _llamada(ln: str, n: int, previo: int | None) -> tuple[str, str] | None:
         # Pegada a la palabra ('…violento; y66'): ninguna cita se escribe así.
         return "texto", antes
     if antes[-1] == " " and antes.rstrip()[-1:].isalpha():
-        if _CITA_ANTES_RE.search(antes.rstrip()):
+        # '…del artículo 112 de esta Ley 187': ninguna ley se cita como 'esta
+        # Ley N'; el número es la llamada.
+        if _CITA_ANTES_RE.search(antes.rstrip()) and not _ESTA_LEY_RE.search(antes.rstrip()):
             return None
         # '…de la materia, y 9' sí; '…los artículos 8 y 9', '…fracciones IV y 9' no.
         palabras = antes.split()
@@ -841,6 +845,13 @@ PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRA
                                      _ordinal_separado, _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
                                      _corte_tras_marca_de_nota, _corte_tras_marca_pegada))
 
+
+# La Ley del Notariado divide sus secciones en epígrafes de una letra ('A.
+# Testimonios', 'C. Certificaciones'); 'C.' es también el numeral romano de una
+# fracción, y el rótulo quedaba como último párrafo del artículo anterior.
+PERFIL_POR_LEY = {
+    "ley-del-notariado": PERFIL.con(Rasgo.ROTULO_DE_LETRA_CON_PUNTO),
+}
 
 def _pue(nombre: str, sigla: str, busqueda: str, archivo: str, **kw) -> object:
     # El índice es la búsqueda del portal por el nombre de la ley; el patrón

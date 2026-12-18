@@ -233,6 +233,10 @@ def _es_nombre_suelto(s: str, continuacion: bool = False,
         return False                      # 'Capitulo primero' (ordinal en minúscula)
     if perfil.lee(Rasgo.ROTULO_DE_INCISO) and re.fullmatch(r"[A-Z]\)\s+[A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]+)*", s):
         return s[-1:] not in ".;:"        # rótulo 'C) DEL SECRETARIO DE FINANZAS' (C, D, L, M no son fracción)
+    # Puebla (`Rasgo.ROTULO_DE_LETRA_CON_PUNTO`): 'C. Certificaciones'.
+    if perfil.lee(Rasgo.ROTULO_DE_LETRA_CON_PUNTO) and re.fullmatch(
+            r"[A-Z]\.\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(?:\s+(?:[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+|de|del|la|las|los|y|e))*", s):
+        return True
     if re.fullmatch(r"[IVXLCDM]+", s) or re.match(r"^(?:[IVXLCDM]+|[a-zñ])\s*[.)\-–]", s):
         return False                      # numeral solo, fracción 'II.-' o inciso 'a)'
     if estatal and re.match(rf"^[IVXLCDM]+\s+(?:{ORDINALES})\b", s, re.IGNORECASE):
