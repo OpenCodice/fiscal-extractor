@@ -943,6 +943,13 @@ _MAX_OCUPA_RENGLON_CORTO = 0.5     # del ancho entre el margen izquierdo y el de
 
 _ROTULO_EPIGRAFE_RE = re.compile(
     r"^Art[íi]culo\s+\d+\.\s+[A-ZÁÉÍÓÚÑ][^.;:]{8,90}\.$")
+# Chiapas (`Rasgo.ROTULO_EPIGRAFE_CON_GUION`): 'Artículo 213.- Impugnación de …'.
+_ROTULO_EPIGRAFE_GUION_RE = re.compile(
+    r"^Art[íi]culo\s+\d+\.-\s*[A-ZÁÉÍÓÚÑ][^.;:]{8,90}\.$")
+# Chiapas (`Rasgo.CITA_PARTIDA_EN_NUMERAL`): '…el artículo 45, fracción' / 'LXIV de
+# esta Ley…'.
+_ACABA_EN_CITA_RE = re.compile(r"\b(?:fracci[óo]n|fracciones)$", re.IGNORECASE)
+_NUMERAL_CITADO_RE = re.compile(r"[IVXL]{1,7}\s+(?:de|del|y|e|o|u|a|al)\s")
 
 
 def _renglones_con_geometria(pdf) -> list[list[dict]]:
@@ -1121,6 +1128,9 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                         and not re.match(r"[a-zñ]{1,4}[.)]\s", rb["texto"])
                         and salto < 2 * paso):
                     return False
+                if (lee(Rasgo.CITA_PARTIDA_EN_NUMERAL) and _ACABA_EN_CITA_RE.search(ra["texto"])
+                        and _NUMERAL_CITADO_RE.match(rb["texto"])):
+                    return False
                 # Un renglón que acaba en una palabra que no puede cerrar un
                 # párrafo ('…del Poder Ejecutivo del') sigue en el siguiente aunque
                 # el PDF deje entre ambos el espacio de un párrafo.
@@ -1160,6 +1170,11 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # parece no caber si el epígrafe queda a menos de una palabra del margen.
         if (ra.get("justificada") and ra["margen"] and ra["x1"] < ra["margen"] - 3
                 and _ROTULO_EPIGRAFE_RE.match(ra["texto"]) and _ABRE_PARRAFO_RE.match(rb["texto"])):
+            return True
+        if (lee(Rasgo.ROTULO_EPIGRAFE_CON_GUION) and ra.get("justificada") and ra["margen"]
+                and ra["x1"] < ra["margen"] - 3
+                and _ROTULO_EPIGRAFE_GUION_RE.match(ra["texto"])
+                and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]", rb["texto"])):
             return True
         # Una fracción que cierra con '; y' / ';' y llega justo al margen, seguida
         # de la numeral romana de la siguiente ('…fracción VII; y' / 'VI. De…'):

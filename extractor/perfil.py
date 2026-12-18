@@ -147,6 +147,16 @@ class Rasgo(Enum):
     # los que se destine' / 'a los internos en función…'), no solo con una de
     # dos o más.
     SIGUE_CON_PALABRA_DE_UNA_LETRA = "sigue-con-palabra-de-una-letra"
+    # --- cortes de párrafo por la geometría (Chiapas) -----------------------
+    # El renglón que acaba en la palabra de una cita ('…a que se refiere el
+    # artículo 45, fracción' / 'LXIV de esta Ley; …') sigue en el siguiente,
+    # que abre con su numeral sin el punto ni el guion de una fracción, aunque
+    # el PDF deje entre ambos el espacio de un párrafo.
+    CITA_PARTIDA_EN_NUMERAL = "cita-partida-en-numeral"
+    # El rótulo con su epígrafe de una oración separado por '.-' ('Artículo
+    # 213.- Impugnación de constancias en Trabajo a Favor de la Comunidad.'),
+    # que cierra antes del margen: es su propio párrafo, como con '.'.
+    ROTULO_EPIGRAFE_CON_GUION = "rotulo-epigrafe-con-guion"
 
 
 @dataclass(frozen=True)

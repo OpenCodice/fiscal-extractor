@@ -14,7 +14,7 @@ ANTES de lo que anotan, en varios estilos: '(REFORMADO, P.O. 7 DE MARZO DE
 import re
 
 from . import ley
-from ..perfil import ESTATAL_BASE
+from ..perfil import ESTATAL_BASE, Rasgo
 
 MEDIO = "Periódico Oficial del Estado de Chiapas"
 _INDICE = "https://web.congresochiapas.gob.mx/trabajo-legislativo/legislacion-vigente"
@@ -61,7 +61,42 @@ def _verbo_suelto_tras_nota(texto: str) -> str:
     return "\n".join(salida)
 
 
-PERFIL = ESTATAL_BASE.con(pre_texto=(_verbo_suelto_tras_nota,))
+# 'IV.- (DEROGADA, P.O. 26 DE MAYO DE 1982)' (Código de Procedimientos Civiles,
+# 935): la fracción derogada es un solo renglón del PDF. Las notas a renglón
+# seguido salen a su propio renglón, y la numeral quedaba sola como último
+# párrafo del artículo y su nota pasaba a ser la nota previa del siguiente.
+_NUMERAL_SOLO = r"(?:[IVXLC]{1,7}|[A-Za-z]|\d{1,3})(?:\.-?|\.?\))"
+_FRACCION_DEROGADA_PARTIDA = re.compile(
+    rf"(?m)^([ \t]*{_NUMERAL_SOLO})[ \t]*\n[ \t]*(\(\s*(?:SE\s+)?DEROGAD[OA]S?\b[^()\n]*\)[;.]?[ \t]*)$")
+
+
+def _fraccion_derogada_en_su_renglon(texto: str) -> str:
+    return _FRACCION_DEROGADA_PARTIDA.sub(r"\1 \2", texto)
+
+
+# '(REFORMA PUBLICADA … DE FECHA 30 DE AGOSTO 2017) 32.' / 'Pandillerismo, previsto
+# y sancionado…' (Código Penal, 15 Bis): la numeral que el PDF escribe a renglón
+# seguido de la nota abre lo que la nota anota, el renglón siguiente. Al salir
+# la nota a su propio renglón, la numeral quedaba sola, como párrafo aparte.
+_NUMERAL_TRAS_NOTA = re.compile(
+    rf"(?m)^(\((?i:{_VERBO})[^()\n]*\)[ \t]*\n)[ \t]*({_NUMERAL_SOLO})[ \t]*\n[ \t]*"
+    r"(?=[A-ZÁÉÍÓÚÑ][a-záéíóúüñ])")
+
+
+def _numeral_tras_nota_con_su_texto(texto: str) -> str:
+    return _NUMERAL_TRAS_NOTA.sub(r"\1\2 ", texto)
+
+
+PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL,
+                          pre_texto=(_verbo_suelto_tras_nota, _fraccion_derogada_en_su_renglon,
+                                     _numeral_tras_nota_con_su_texto))
+# El Código de Ejecución de Sanciones pone a cada artículo un epígrafe de una
+# oración en el renglón de su rótulo ('Artículo 213.- Impugnación de
+# constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
+PERFIL_POR_LEY = {
+    "codigo-de-ejecucion-de-sanciones-penales-y-medidas-de-libertad-anticipada":
+        PERFIL.con(Rasgo.ROTULO_EPIGRAFE_CON_GUION),
+}
 
 
 # Donde el PDF compone la nota de invalidez de la SCJN en redonda o en negrita, no en
