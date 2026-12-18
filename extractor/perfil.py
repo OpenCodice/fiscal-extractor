@@ -102,6 +102,11 @@ class Rasgo(Enum):
     # minúscula y solo en su renglón (Ley de la Fiscalía General): ahí termina
     # el articulado, como con 'TRANSITORIOS'.
     TRANSITORIOS_EN_MINUSCULA = "transitorios-en-minuscula"
+    # La cita de un artículo en ordinal que el renglón deja al principio
+    # ('…MENCIONADAS EN EL' / 'ARTÍCULO PRIMERO DE ESTE ORDENAMIENTO, …', Ley del
+    # Servicio Civil de Chiapas, 7) no es otro artículo del decreto de
+    # expedición: ahí no termina el articulado.
+    CITA_DE_ARTICULO_ORDINAL = "cita-de-articulo-ordinal"
     # El renglón del rótulo que abre una oración ('Artículo 11 Ter. Para la
     # atención de los delitos…, la Fiscalía General' / 'del Estado… contará
     # con…'; 'Artículo 11 Quáter. La Vicefiscalía Especializada…'): lo que sigue

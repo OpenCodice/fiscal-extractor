@@ -1589,6 +1589,9 @@ _ARTICULO_DE_DECRETO_EN_MINUSCULAS_RE = re.compile(
     r"^[ \t]*Art[íi]culo\s+(?:primero|segundo|tercero|cuarto|quinto|sexto|s[ée]ptimo|"
     r"octavo|noveno|d[ée]cimo|[úu]nico)\.\s+Se\s+expide\s+(?:la|el)\s", re.MULTILINE)
 _TRANSITORIOS_EN_MINUSCULA_RE = re.compile(r"^[ \t]*Art[íi]culos\s+transitorios:?[ \t]*$", re.MULTILINE)
+# 'ARTÍCULO PRIMERO DE ESTE ORDENAMIENTO, …': la cita, no el artículo del decreto
+# (`Rasgo.CITA_DE_ARTICULO_ORDINAL`).
+_CITA_DE_ARTICULO_ORDINAL_RE = re.compile(r"[ \t]*ART[ÍI]CULOS?\s+\S+\s+DEL?\s")
 
 
 def _solo_articulado(texto: str, estatal: bool | Perfil = False) -> str:
@@ -1608,6 +1611,11 @@ def _solo_articulado(texto: str, estatal: bool | Perfil = False) -> str:
     if primero:
         d = (ARTICULO_DECRETO_ESTATAL_RE if estatal else ARTICULO_DECRETO_RE).search(
             texto, primero.end())
+        if perfil.lee(Rasgo.CITA_DE_ARTICULO_ORDINAL):
+            # Chiapas (`Rasgo.CITA_DE_ARTICULO_ORDINAL`): 'ARTÍCULO PRIMERO DE ESTE
+            # ORDENAMIENTO' a principio de renglón es una cita.
+            while d and _CITA_DE_ARTICULO_ORDINAL_RE.match(texto, d.start()):
+                d = ARTICULO_DECRETO_ESTATAL_RE.search(texto, d.end())
         if perfil.lee(Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS):
             # Yucatán (`Rasgo.ARTICULO_DE_DECRETO_EN_MINUSCULAS`): 'Artículo
             # segundo. Se expide la Ley…', tras el último artículo de la ley.

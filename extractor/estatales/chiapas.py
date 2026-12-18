@@ -98,7 +98,14 @@ _ROTULO_ABREVIADO_CON_LETRA = re.compile(
     r"(?=\d+(?:-[A-Z]{1,3}|[ \t]+[A-Z]{3,12})\.-?[ \t]+[A-ZÁÉÍÓÚÑ])")
 
 
+# 'ART 57.- TIENEN LA OBLIGACIÓN…' (Código Civil): el rótulo abreviado sin su
+# punto. Sin leerlo, el 57 quedaba sin rótulo y la cita 'ARTICULO 57 DE ESTE
+# ORDENAMIENTO.' del 113 abría el artículo, que se tragaba del 58 al 113.
+_ROTULO_ABREVIADO_SIN_PUNTO = re.compile(r"(?m)^ART[ \t]+(?=\d+\.-[ \t]+[A-ZÁÉÍÓÚÑ])")
+
+
 def _rotulo_abreviado_con_letra(texto: str) -> str:
+    texto = _ROTULO_ABREVIADO_SIN_PUNTO.sub("ARTÍCULO ", texto)
     return _ROTULO_ABREVIADO_CON_LETRA.sub(r"\1ARTÍCULO ", texto)
 
 
@@ -106,10 +113,33 @@ def _rotulos_abreviados_con_letra(paginas: list[str]) -> list[str]:
     return [_rotulo_abreviado_con_letra(p) for p in paginas]
 
 
-PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL,
+# Código de Organización del Poder Judicial: la nota que dice qué párrafo se
+# derogó, en la negrita cursiva de las notas y tras la nota de su reforma ('(SE
+# DEROGA MEDIANTE P.O. NÚMERO 119 …)' / 'Párrafo tercero. Se Deroga', al final
+# del 2). Los párrafos derogados del texto ('Párrafo segundo. Se deroga.', en
+# negrita derecha) cierran con punto. No es nota previa: se queda en su artículo
+# y con ella la nota que la precede.
+_PARRAFO_SE_DEROGA = (r"^P[áa]rrafo\s+(?:primero|segundo|tercero|cuarto|quinto|sexto|s[ée]ptimo|octavo"
+                      r"|noveno|d[ée]cimo|[úu]ltimo)\.\s+Se\s+Deroga$")
+
+_PARRAFO_SE_DEROGA_TRAS_NOTA = re.compile(
+    rf"(?m)^([ \t]*{_PARRAFO_SE_DEROGA[1:-1]}[ \t]*)\n(\((?i:{_VERBO})[^()\n]*\)[ \t]*)$"
+    r"(?=\n[ \t]*(?:ART[ÍI]CULO|Art[íi]culo)\s+\d)")
+
+
+def _parrafo_se_deroga_tras_su_nota(paginas: list[str]) -> list[str]:
+    """La lectura común de la nota previa seguida de un epígrafe (`Rasgo.
+    NOTA_TRAS_EPIGRAFE`) toma 'Párrafo tercero. Se Deroga' por el epígrafe del
+    artículo siguiente y lo pone antes de su nota, que pasaba a ser la nota
+    previa de ese artículo. Vuelven al orden del PDF: la nota y luego el párrafo
+    que anota, los dos del artículo anterior."""
+    return [_PARRAFO_SE_DEROGA_TRAS_NOTA.sub(r"\2\n\1", p) for p in paginas]
+
+
+PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL, Rasgo.CITA_DE_ARTICULO_ORDINAL,
                           pre_texto=(_verbo_suelto_tras_nota, _fraccion_derogada_en_su_renglon,
                                      _numeral_tras_nota_con_su_texto),
-                          pre_paginas=(_rotulos_abreviados_con_letra,))
+                          pre_paginas=(_rotulos_abreviados_con_letra, _parrafo_se_deroga_tras_su_nota))
 # El Código de Ejecución de Sanciones pone a cada artículo un epígrafe de una
 # oración en el renglón de su rótulo ('Artículo 213.- Impugnación de
 # constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
@@ -148,7 +178,6 @@ _SIN_ABRIR_CORTA = r"^(?:ADICIONAD|REFORMAD|DEROGAD)[OA]S?,\s+P\.\s?O\.\s+[^()\n
 # adicionado mediante P.O. Núm. 131 de fecha 14 de octubre de 2020. Decreto 005)' /
 # 'TÍTULO DÉCIMO BIS').
 _DE_ENCABEZADO = r"^\((?:T[íi]tulo|Cap[íi]tulo|Secci[oó]n|Libro)\s+(?i:adicionad|reformad|derogad)[oa]\b[^()\n]*\)$"
-
 
 def _chis(nombre: str, sigla: str, numero: str, **kw) -> object:
     kw.setdefault("notas", NOTAS)
@@ -220,7 +249,7 @@ FUERA = [
            "CF Chis", "0007"),
      "Una fórmula del artículo 276 queda sin su texto de contexto."),
     (_chis("Código de Organización del Poder Judicial del Estado de Chiapas",
-           "COPJ Chis", "0008"),
+           "COPJ Chis", "0008", notas=rf"{NOTAS}|{_PARRAFO_SE_DEROGA}"),
      "Una línea suelta «Párrafo tercero. Se Deroga» queda pegada como encabezado al final del artículo 2."),
     (_chis("Ley de Desarrollo Constitucional en Materia de Gobierno y Administración Municipal del Estado de Chiapas",
            "LDCGAM Chis", "0073", notas=rf"{NOTAS}|{_SIN_PARENTESIS}",
