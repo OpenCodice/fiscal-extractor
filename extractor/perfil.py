@@ -175,6 +175,33 @@ class Rasgo(Enum):
     # 213.- Impugnación de constancias en Trabajo a Favor de la Comunidad.'),
     # que cierra antes del margen: es su propio párrafo, como con '.'.
     ROTULO_EPIGRAFE_CON_GUION = "rotulo-epigrafe-con-guion"
+    # --- encabezados (Jalisco, Chiapas) ------------------------------------
+    # El nombre de un encabezado en caja normal que cierra con punto, bajo un
+    # rótulo en MAYÚSCULAS ('CAPÍTULO I' / 'Ataques a las Vías de
+    # Comunicación.' / 'Artículo 125.', Código Penal de Jalisco) o bajo un
+    # Título en caja normal y antes de su primer capítulo ('Título Décimo
+    # Tercero' / 'De los Fondos de Ayuda Federal.' / 'Capítulo I', Ley del
+    # Sistema Estatal de Seguridad Pública de Chiapas): es su nombre, no el
+    # último párrafo del artículo anterior.
+    NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO = "nombre-con-punto-antes-de-articulo-o-encabezado"
+    # La marca 'Derogado' (sin punto) sola en su renglón, tras el último
+    # artículo de un capítulo y justo antes del encabezado del capítulo
+    # derogado que sigue ('Artículo 197. …' / 'Derogado' / 'CAPÍTULO II' /
+    # 'Injurias' / 'Artículo 198. Derogado.', Código Penal de Jalisco): anota la
+    # estructura, no es texto del artículo.
+    DEROGADO_ANTES_DE_ENCABEZADO = "derogado-antes-de-encabezado"
+    # El rótulo de un Título o Capítulo que es la cita con que termina la
+    # oración del renglón anterior ('…AL POSEEDOR QUE LO SEA A' / 'TITULO DE
+    # DUEÑO.' / 'ARTÍCULO 6.-'; '…CONFORME AL CAPITULO III,' / 'TITULO
+    # TERCERO.', Código de Procedimientos Civiles de Chiapas): sin nombre y con
+    # el artículo justo debajo, sigue en el párrafo.
+    ENCABEZADO_A_MEDIA_ORACION = "encabezado-a-media-oracion"
+    # El epígrafe en MAYÚSCULAS que cierra con punto, de pocas palabras o con
+    # forma de rótulo ('DE LA FIJACION DE LA LITIS.', 'EXCEPCIONES
+    # DILATORIAS.'), tras un fin de oración y con el artículo (o su nota de
+    # reforma y el artículo) debajo (Código de Procedimientos Civiles de
+    # Chiapas, todo en mayúsculas).
+    EPIGRAFE_MAYUSCULAS_CON_PUNTO = "epigrafe-mayusculas-con-punto"
 
 
 @dataclass(frozen=True)

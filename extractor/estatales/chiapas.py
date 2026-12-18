@@ -154,6 +154,15 @@ PERFIL_POR_LEY = {
     # página siguiente abre otro sin espacio que medir (art. 14).
     "ley-organica-de-la-administracion-publica":
         PERFIL.con(Rasgo.PARRAFO_CERRADO_AL_PIE_CORTO),
+    # 'Título Décimo Tercero' / 'De los Fondos de Ayuda Federal.' / 'Capítulo I':
+    # el nombre del Título cierra con punto (antes del 170).
+    "ley-del-sistema-estatal-de-seguridad-publica":
+        PERFIL.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO),
+    # Todo en mayúsculas: la cita 'TITULO TERCERO.' que cierra un párrafo
+    # (37, 521) y los epígrafes con punto ('EXCEPCIONES DILATORIAS.', antes del
+    # 275; 'DE LA FIJACION DE LA LITIS.', antes del 278).
+    "codigo-de-procedimientos-civiles":
+        PERFIL.con(Rasgo.ENCABEZADO_A_MEDIA_ORACION, Rasgo.EPIGRAFE_MAYUSCULAS_CON_PUNTO),
 }
 
 

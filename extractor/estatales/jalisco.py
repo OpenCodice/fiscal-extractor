@@ -7,6 +7,7 @@ reformas en el texto: las listan al final, en la TABLA DE REFORMAS Y
 ADICIONES, de donde sale la versión (ver `articulado.fecha_version`).
 """
 from . import ley
+from ..perfil import ESTATAL_BASE, Rasgo
 
 MEDIO = "Periódico Oficial del Estado de Jalisco"
 # Notas del editor sobre porciones invalidadas o reformadas, entre paréntesis
@@ -34,3 +35,12 @@ LEYES = [
     _jal("Ley Orgánica del Poder Ejecutivo del Estado de Jalisco", "LOPE Jalisco", "Leyes"),
     _jal("Ley Orgánica del Poder Judicial del Estado de Jalisco", "LOPJ Jalisco", "Leyes"),
 ]
+
+# Código Penal: el nombre del capítulo con punto bajo el rótulo en MAYÚSCULAS
+# ('CAPÍTULO I' / 'Ataques a las Vías de Comunicación.' / 'Artículo 125.') y la
+# marca 'Derogado' de un capítulo derogado, sola antes de su encabezado
+# ('Derogado' / 'CAPÍTULO II' / 'Injurias' / 'Artículo 198. Derogado.').
+PERFIL_POR_LEY = {
+    "codigo-penal": ESTATAL_BASE.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
+                                     Rasgo.DEROGADO_ANTES_DE_ENCABEZADO),
+}

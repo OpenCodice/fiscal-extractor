@@ -250,6 +250,11 @@ def _es_nombre_suelto(s: str, continuacion: bool = False,
     return inicio.islower() if continuacion else inicio.isupper()
 
 
+# Epígrafe en MAYÚSCULAS con punto final, sin otra puntuación ('EXCEPCIONES
+# DILATORIAS.'): ver `Rasgo.EPIGRAFE_MAYUSCULAS_CON_PUNTO`.
+_EPIGRAFE_MAYUSCULAS_RE = re.compile(r"[A-ZÁÉÍÓÚÑÜ]+(?:[ ][A-ZÁÉÍÓÚÑÜ]+){0,7}\.")
+
+
 def _es_encabezado(s: str) -> bool:
     return bool(TITULO_RE.match(s) or CAPITULO_RE.match(s) or SECCION_RE.match(s)
                 or LIBRO_RE.match(s) or PARTE_RE.match(s) or APARTADO_RE.match(s))
@@ -2752,6 +2757,25 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                     in ("capitulo", "seccion")):
                 pendiente = (nivel, encabezado, [stripped])
                 continue
+            # Jalisco, Chiapas (`Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO`):
+            # el nombre en caja normal que cierra con punto, con el artículo (o
+            # un encabezado de nivel inferior) justo debajo, aunque el rótulo
+            # vaya en MAYÚSCULAS ('CAPÍTULO I' / 'Ataques a las Vías de
+            # Comunicación.') o el nombre sea de un Título en caja normal.
+            if (lee(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO) and not partes
+                    and stripped.endswith(".") and not stripped.endswith("..")
+                    and es_rotulo_corto(stripped) and not stripped.isupper()
+                    and not re.search(r"[.;:]\s", stripped)
+                    and _es_nombre_encabezado(stripped[:-1], False, True)
+                    and not es_nota_bloque(stripped) and not ART.match(stripped)
+                    and (siguiente_abre(i) or nota_y_articulo(i)
+                         or (NIVELES.index(nivel_de(next((x.strip() for x in lineas[i + 1:]
+                                                           if x.strip()), "")) or nivel)
+                             > NIVELES.index(nivel)
+                             and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO,
+                                                       solo_estructura=True)))):
+                pendiente = (nivel, encabezado, [stripped])
+                continue
             pendiente = None
             nombre = " ".join(partes)
             # 'TÍTULO IV. DE LAS PERSONAS FÍSICAS'; sin nombre: solo número.
@@ -2764,6 +2788,13 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
         # dejaría un hueco en medio de un párrafo.
         if (nivel and actual is not None and not en_bloque and not stripped.isupper()
                 and not desemboca_en_articulo(i)):
+            nivel = None
+        # Chiapas (`Rasgo.ENCABEZADO_A_MEDIA_ORACION`): 'TITULO TERCERO.' tras un
+        # renglón que no cierra la oración ('…CONFORME AL CAPITULO III,') y con
+        # el artículo justo debajo es la cita con que termina el párrafo.
+        if (nivel and lee(Rasgo.ENCABEZADO_A_MEDIA_ORACION) and actual is not None
+                and not en_bloque and anterior and (anterior[-1].isalnum() or anterior.endswith(","))
+                and not ART.match(anterior) and siguiente_abre(i)):
             nivel = None
         if nivel:
             pendiente = (nivel, stripped, [])
@@ -2788,6 +2819,30 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                 and nivel_de(sig) in ("titulo", "capitulo", "seccion")
                 and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO, solo_estructura=True)):
             fijar("titulo", stripped)
+            entra_bloque()
+            en_bloque = True
+            continue
+
+        # Jalisco (`Rasgo.DEROGADO_ANTES_DE_ENCABEZADO`): 'Derogado' solo en su
+        # renglón, justo antes del encabezado de un capítulo derogado, es de la
+        # estructura.
+        if (lee(Rasgo.DEROGADO_ANTES_DE_ENCABEZADO) and actual is not None and not en_bloque
+                and re.fullmatch(r"Derogad[oa]", stripped)
+                and nivel_de(next((x.strip() for x in lineas[i + 1:] if x.strip()), ""))
+                and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO, solo_estructura=True)):
+            entra_bloque()
+            en_bloque = True
+            nota_previa = stripped
+            continue
+        # Chiapas (`Rasgo.EPIGRAFE_MAYUSCULAS_CON_PUNTO`): 'DE LA FIJACION DE LA
+        # LITIS.' / 'ARTÍCULO 278.-', tras un fin de oración.
+        if (lee(Rasgo.EPIGRAFE_MAYUSCULAS_CON_PUNTO) and actual is not None and not en_bloque
+                and _EPIGRAFE_MAYUSCULAS_RE.fullmatch(stripped)
+                and (len(stripped.split()) <= 3 or re.match(r"DEL?\s", stripped))
+                and not re.search(r"\b(?:SE|SER[AÁ]N?|ES|SON|PUEDE|DEBE|HAR[AÁ]N?)\b", stripped)
+                and anterior.endswith(".") and not ART.match(anterior)
+                and (siguiente_abre(i) or nota_y_articulo(i))):
+            fijar("epigrafe", stripped)
             entra_bloque()
             en_bloque = True
             continue
