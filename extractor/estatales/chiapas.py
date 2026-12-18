@@ -165,6 +165,28 @@ def _parrafo_se_deroga_tras_su_nota(paginas: list[str]) -> list[str]:
     return [_PARRAFO_SE_DEROGA_TRAS_NOTA.sub(r"\2\n\1", p) for p in paginas]
 
 
+def _formula_al_pie_con_la_anterior(pagina: str) -> str:
+    """Código Fiscal, 276 (página 146): la fórmula P = (0.70 C1 + 0.30 C2) va
+    impresa junto a la de C2, entre '…respecto a la suma total de estos.' y
+    'Donde:', pero el PDF escribe sus fragmentos al final de la página, tras
+    'Donde:' y sus definiciones. Una fórmula que cierra la página, cuando la
+    página ya tiene otra antes, vuelve junto a la anterior: queda dentro de la
+    misma marca, en el lugar donde se imprime, y no tras la última definición."""
+    from ..parsers.articulado import bloques_de_formula
+    lineas = pagina.split("\n")
+    bloques = bloques_de_formula(pagina)
+    if len(bloques) < 2:
+        return pagina
+    (_, fin_previa), (ini, fin) = bloques[-2], bloques[-1]
+    if any(s.strip() for s in lineas[fin:]) or not any(s.strip() for s in lineas[fin_previa:ini]):
+        return pagina
+    return "\n".join(lineas[:fin_previa] + lineas[ini:fin] + lineas[fin_previa:ini] + lineas[fin:])
+
+
+def _formulas_al_pie_con_la_anterior(paginas: list[str]) -> list[str]:
+    return [_formula_al_pie_con_la_anterior(p) for p in paginas]
+
+
 # 'CAPÍTULO II' / 'DESAPARICIÓN FORZADA' / 'DE PERSONAS' / 'Se deroga' / '(Se deroga
 # Periódico Oficial No. 189 … de 2009)' / 'Artículo 416.- Se deroga.' (Código
 # Penal): la nota tras la marca del capítulo es la nota previa del artículo.
@@ -172,7 +194,8 @@ PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL, Rasgo.CITA_DE_ARTICULO_
                           Rasgo.NOTA_TRAS_DEROGA_DE_ENCABEZADO,
                           pre_texto=(_verbo_suelto_tras_nota, _fraccion_derogada_en_su_renglon,
                                      _numeral_tras_nota_con_su_texto),
-                          pre_paginas=(_rotulos_abreviados_con_letra, _parrafo_se_deroga_tras_su_nota))
+                          pre_paginas=(_rotulos_abreviados_con_letra, _parrafo_se_deroga_tras_su_nota,
+                                       _formulas_al_pie_con_la_anterior))
 # El Código de Ejecución de Sanciones pone a cada artículo un epígrafe de una
 # oración en el renglón de su rótulo ('Artículo 213.- Impugnación de
 # constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
