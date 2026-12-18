@@ -179,6 +179,14 @@ _SIN_ABRIR_CORTA = r"^(?:ADICIONAD|REFORMAD|DEROGAD)[OA]S?,\s+P\.\s?O\.\s+[^()\n
 # 'TÍTULO DÉCIMO BIS').
 _DE_ENCABEZADO = r"^\((?:T[íi]tulo|Cap[íi]tulo|Secci[oó]n|Libro)\s+(?i:adicionad|reformad|derogad)[oa]\b[^()\n]*\)$"
 
+# Ley del Servicio Civil: la nota sin su paréntesis de apertura y con 'PUBLICADA EN EL
+# P. O.' en vez de 'MEDIANTE', en su renglón antes de lo que anota ('ADICIÓN PUBLICADA
+# EN EL P. O. NUM. 274-2ª. SECCIÓN, DE FECHA 31 DE DICIEMBRE DE 2016.)', antes del 108
+# al 163), a veces también sin el de cierre ('REFORMA PUBLICADA EN EL P. O. NUM.
+# 274-2ª. SECCIÓN, DE FECHA 31 DE DICIEMBRE DE 2016.', antes del 12).
+_EN_EL_P_O = (r"^(?:REFORMA|ADICI[OÓ]N|DEROGACI[OÓ]N)\s+PUBLICADA\s+EN\s+EL\s+P\.\s?O\.\s+NUM\."
+              r"[^()\n]*\bDE\s+FECHA\s+\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE\s+\d{4}\.\)?$")
+
 def _chis(nombre: str, sigla: str, numero: str, **kw) -> object:
     kw.setdefault("notas", NOTAS)
     kw.setdefault("notas_previas", NOTAS_PREVIAS)
@@ -249,14 +257,16 @@ FUERA = [
            "CF Chis", "0007"),
      "Una fórmula del artículo 276 queda sin su texto de contexto."),
     (_chis("Código de Organización del Poder Judicial del Estado de Chiapas",
-           "COPJ Chis", "0008", notas=rf"{NOTAS}|{_PARRAFO_SE_DEROGA}"),
+           "COPJ Chis", "0008", notas=rf"{NOTAS}|{_PARRAFO_SE_DEROGA}",
+           notas_previas=rf"{NOTAS_PREVIAS}|{_INVALIDEZ}"),
      "Una línea suelta «Párrafo tercero. Se Deroga» queda pegada como encabezado al final del artículo 2."),
     (_chis("Ley de Desarrollo Constitucional en Materia de Gobierno y Administración Municipal del Estado de Chiapas",
            "LDCGAM Chis", "0073", notas=rf"{NOTAS}|{_SIN_PARENTESIS}",
           notas_previas=NOTAS_PREVIAS_SIN_PARENTESIS),
      "Notas de adición con punto final que quedan como texto del artículo 62 y un párrafo partido a media oración en el 57."),
     (_chis("Ley del Servicio Civil del Estado y los Municipios de Chiapas",
-           "LSC Chis", "0058"),
+           "LSC Chis", "0058", notas=rf"{NOTAS}|{_EN_EL_P_O}",
+           notas_previas=rf"{NOTAS_PREVIAS}|{_EN_EL_P_O}"),
      "El PDF va todo en mayúsculas y el extractor solo reconoce 8 de sus artículos; el artículo 7 queda truncado."),
     (_chis("Ley de Salud del Estado de Chiapas",
            "LS Chis", "0054"),
