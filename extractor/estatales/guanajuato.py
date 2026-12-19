@@ -17,6 +17,8 @@ entre paréntesis y en MAYÚSCULAS: '(REFORMADO, P.O. 3 DE JUNIO DE 2011)',
 '(PÁRRAFO ADICIONADO, P.O. 10 DE ABRIL DE 2026)', a veces dos juntas '(REFORMADO,
 P.O. 14 DE ABRIL DE 2023) (F. DE E., P.O. 24 DE ABRIL DE 2023)'.
 """
+import re
+
 from ..perfil import ESTATAL_BASE, Rasgo
 from . import ley
 
@@ -32,9 +34,7 @@ MEDIO = "Periódico Oficial del Gobierno del Estado de Guanajuato"
 # Lo mismo con el epígrafe envuelto en dos renglones, o con la nota de reforma
 # del artículo entre el epígrafe y su rótulo (Código Territorial, arts. 41,
 # 73 bis 4, 148 y 470).
-PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO,
-                          Rasgo.EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO,
-                          Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA)
+# (El perfil, con su paso de texto, va tras las notas: ver `PERFIL`.)
 _LEYES = "https://www.congresogto.gob.mx/leyes"
 _CODIGOS = "https://www.congresogto.gob.mx/codigos"
 
@@ -59,6 +59,66 @@ _EDITOR_CORCHETES = r"(?m:^)\[N\.\s?DE\s?E\.[^\[\]]*\.\](?=[ \t]*(?:\n|$))"
 NOTAS_PREVIAS = rf"^(?:{NOTAS_EN_LINEA}|{_SIN_ABRIR})$"
 NOTAS_EN_LINEA = rf"{NOTAS_EN_LINEA}|{_EDITOR_CORCHETES}"
 NOTAS = rf"^(?:{NOTAS_EN_LINEA}|{_SIN_ABRIR})$"
+
+
+# '(REFORMADO, P.O. 21 DE SEPTIEMBRE DE 2018)' / 'Acceso a la información en
+# materia de vivienda' / '(REFORMADO PRIMER PÁRRAFO, P.O. 17 DE SEPTIEMBRE DE
+# 2024)' / 'Artículo 221. …' (Código Territorial): el artículo lleva una nota
+# antes de su epígrafe y otra entre el epígrafe y el rótulo. Las dos son suyas
+# (con una sola antes del epígrafe, como en el 218, el articulado ya la pone
+# como su primer párrafo); se escribe el epígrafe delante de ambas, que así
+# quedan juntas y pegadas al rótulo, en su orden. No una nota de acápite, de
+# epígrafe o de denominación (anota el epígrafe o el encabezado) ni la de un párrafo
+# derogado (es del artículo anterior) o la de un encabezado adicionado 'CON LOS
+# ARTÍCULOS QUE LA INTEGRAN'; ni un encabezado ('Sección Segunda', Ley de
+# Instituciones y Procedimientos Electorales, 380 Bis) en el lugar del epígrafe,
+# ni un renglón que sigue a un encabezado ('Capítulo III'), que es su nombre.
+_NOTA_PREVIA_RE = re.compile(NOTAS_PREVIAS)
+_NOTA_DEL_EPIGRAFE_RE = re.compile(r"AC[ÁA]PITE|EP[ÍI]GRAFE|DENOMINACI|DEROGAD|INTEGRAN", re.IGNORECASE)
+_ROTULO_RE = re.compile(r"Art[íi]culo\s+\d")
+_ENCABEZADO_RE = re.compile(r"(?:T[íi]tulo|Cap[íi]tulo|Secci[óo]n|Libro|Parte)\b", re.IGNORECASE)
+
+
+def _es_epigrafe(s: str) -> bool:
+    return (s[:1].isupper() and not s.isupper() and len(s) <= 100
+            and not s.endswith((".", ";", ":", ",", ")", "-"))
+            and not _NOTA_PREVIA_RE.match(s) and not _ROTULO_RE.match(s)
+            and not _ENCABEZADO_RE.match(s)
+            and not re.match(r"(?:[IVXLCDM]+|\d+|[A-Za-z])\s*[.)\-]", s))
+
+
+def _notas_antes_y_despues_del_epigrafe(paginas: list[str]) -> list[str]:
+    """Paso de páginas (como el de una sola nota, `articulado._nota_tras_epigrafe`),
+    para que la cobertura lea el mismo orden."""
+    return [_notas_antes_y_despues_del_epigrafe_pagina(t) for t in paginas]
+
+
+def _notas_antes_y_despues_del_epigrafe_pagina(texto: str) -> str:
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    i = 0
+    while i < len(lineas):
+        s = lineas[i].strip()
+        j = i + 2
+        while j < len(lineas) and lineas[j].strip() and _NOTA_PREVIA_RE.match(lineas[j].strip()):
+            j += 1
+        anterior = next((x.strip() for x in reversed(salida) if x.strip()), "")
+        if (j > i + 2 and j < len(lineas) and _ROTULO_RE.match(lineas[j].strip())
+                and s and _NOTA_PREVIA_RE.match(s) and not _NOTA_DEL_EPIGRAFE_RE.search(s)
+                and _es_epigrafe(lineas[i + 1].strip())
+                and not _ENCABEZADO_RE.match(anterior)):
+            salida += [lineas[i + 1], lineas[i], *lineas[i + 2:j]]
+            i = j
+            continue
+        salida.append(lineas[i])
+        i += 1
+    return "\n".join(salida)
+
+
+PERFIL = ESTATAL_BASE.con(Rasgo.EPIGRAFE_CON_VERBO_EN_FUTURO,
+                          Rasgo.EPIGRAFE_EN_FUTURO_ENVUELTO_O_ANOTADO,
+                          Rasgo.FILA_DE_CELDAS_IGUALES_ENVUELTA,
+                          pre_paginas=(_notas_antes_y_despues_del_epigrafe,))
 
 
 def _gto(nombre: str, sigla: str, indice: str, archivo: str, **kw) -> object:
