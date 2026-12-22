@@ -668,12 +668,46 @@ jobs:
             /tmp/agente/reparacion/medicion/medicion.md
           retention-days: 30
 
+  versiones:
+    # La historia de cada ley son sus tags `{ley}/{fecha}` en el repo de
+    # datos (historico-extractor, `historico/federal.py`). Se ponen al día
+    # después de fusionar y en cada corrida, por si una anterior no llegó: con
+    # lo mismo en main no cambia nada.
+    needs: [cerrar, revisar]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout de leyes-federales con sus tags
+        uses: actions/checkout@v5
+        with:
+          repository: OpenCodice/leyes-federales
+          ref: main
+          token: ${{ secrets.PR_TOKEN }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Clonar historico-extractor e instalar dependencias
+        run: |
+          git clone --depth 1 https://github.com/OpenCodice/historico-extractor.git /tmp/historico
+          pip install -r /tmp/historico/requirements.txt
+
+      - name: Tag de cada versión nueva
+        run: |
+          cd /tmp/historico
+          python -m historico federales --actualizar "$GITHUB_WORKSPACE" --publicar
+
   estado:
     # El supervisor (OpenCodice/supervisor) lee el nombre de este job para
     # saber si quedó otra tanda, y el artefacto `cadena` (el resultado y las
     # salidas de cada job) para atender lo que pidieron (salidas `pedir*`).
     name: "estado pendiente=[${{ needs.cerrar.result == 'success' && needs.cerrar.outputs.continuar == 'true' && 'true' || 'false' }}]"
-    needs: [planear, extraer, cerrar, fuentes, revisar, reparar]
+    needs: [planear, extraer, cerrar, fuentes, revisar, reparar, versiones]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

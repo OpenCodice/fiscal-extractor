@@ -130,6 +130,11 @@ unidad está mal, se corrige aquí.
 .venv/bin/python -m pytest -q            # rápido, sin PDFs
 ```
 
+Al final de cada corrida, el job `versiones` de `vigilar-federal.yml` pone al día
+los tags `{ley}/{fecha}` de `leyes-federales`, que son la historia de cada ley
+(`python -m historico federales --actualizar` de `historico-extractor`): el
+tag de cada reforma nueva, y el de una versión cuyo texto se corrigió se mueve.
+
 Corpus federal (lo corre `.github/workflows/vigilar-federal.yml`):
 
 ```bash
