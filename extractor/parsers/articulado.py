@@ -1607,6 +1607,15 @@ ARTICULO_DECRETO_ESTATAL_RE = re.compile(ARTICULO_DECRETO_RE.pattern + r"(?!\s+T
                                          re.MULTILINE)
 # Capítulo con la errata 'CÁPITULO' (Código Civil de la CDMX).
 # Guanajuato escribe 'Capitulo primero' con el ordinal en minúscula.
+# `Rasgo.ORDINAL_VIGESIMO`: 'Capítulo Vigésimo', 'Título Trigésimo Primero',
+# 'CAPÍTULO VIGÉSIMO BIS' (ordinales que `_ORDINAL_TC` no cubre).
+_ENCABEZADO_VIGESIMO_RE = re.compile(
+    rf"(T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\s+(?:Vig[ée]sim[oa]|Trig[ée]sim[oa])"
+    rf"(?:\s+{_ORDINAL_TC})?{_BIS_TC}"
+    rf"|(T[ÍI]TULO|CAP[ÍI]TULO|SECCI[ÓO]N)\s+(?:VIG[ÉE]SIM[OA]|TRIG[ÉE]SIM[OA])"
+    rf"(?:\s+(?:{_ORDINAL_MAY}))?(?:\s+(?:BIS|TER))?")
+_NIVEL_DE_PALABRA = {"TÍT": "titulo", "TIT": "titulo", "CAP": "capitulo", "SEC": "seccion"}
+
 CAPITULO_ESTATAL_RE = re.compile(r"^C[AÁ]P" + CAPITULO_RE.pattern[4:]
                                  + rf"|^Cap[íi]tulo\s+(?i:{_ORDINAL_TC})\s*$")
 
@@ -2618,6 +2627,10 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             return "seccion"
         if APARTADO_RE.match(s):
             return "epigrafe"
+        if lee(Rasgo.ORDINAL_VIGESIMO):
+            m = _ENCABEZADO_VIGESIMO_RE.fullmatch(s)
+            if m:
+                return _NIVEL_DE_PALABRA[(m.group(1) or m.group(2))[:3].upper()]
         return None
 
     for i, raw in enumerate(lineas):

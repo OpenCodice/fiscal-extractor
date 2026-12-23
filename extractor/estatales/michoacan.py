@@ -11,6 +11,7 @@ antes de lo que anotan: '(REFORMADO, P.O. 29 DE DICIEMBRE DE 2016)'.
 import re
 
 from . import ley
+from ..perfil import ESTATAL_BASE, Rasgo
 
 MEDIO = "Periódico Oficial del Gobierno Constitucional del Estado de Michoacán de Ocampo"
 _INDICE = "http://congresomich.gob.mx/leyes/"
@@ -78,3 +79,6 @@ FUERA = [
      "los artículos 150, 198 y 200."),
 ]
 FUERA_POR_DISENO = frozenset()
+
+# 'Capítulo Vigésimo' (Código de Justicia Administrativa): ver `Rasgo.ORDINAL_VIGESIMO`.
+PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO)

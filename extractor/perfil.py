@@ -219,6 +219,12 @@ class Rasgo(Enum):
     # Certificaciones', Ley del Notariado de Puebla): un rótulo, aunque su
     # letra (C, D, L, M) sea también un numeral romano de fracción.
     ROTULO_DE_LETRA_CON_PUNTO = "rotulo-de-letra-con-punto"
+    # El rótulo de un Título, Capítulo o Sección con ordinal de la veintena o
+    # la treintena ('Capítulo Vigésimo' / 'Cumplimiento y Ejecución de
+    # Sanciones…' / '(ADICIONADO, P.O. …)' / 'Artículo 320.', Código de Justicia
+    # Administrativa de Michoacán): es estructura, como 'Capítulo Décimo
+    # Noveno', y no texto del artículo anterior.
+    ORDINAL_VIGESIMO = "ordinal-vigesimo"
 
 
 @dataclass(frozen=True)
