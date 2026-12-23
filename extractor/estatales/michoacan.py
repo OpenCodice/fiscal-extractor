@@ -82,3 +82,16 @@ FUERA_POR_DISENO = frozenset()
 
 # 'Capítulo Vigésimo' (Código de Justicia Administrativa): ver `Rasgo.ORDINAL_VIGESIMO`.
 PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO)
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-23): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "michoacan/codigo-civil",
+    "michoacan/codigo-electoral",
+    "michoacan/codigo-penal",
+    "michoacan/ley-organica-municipal",
+    "michoacan/ley-organica-y-de-procedimientos-del-congreso",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
