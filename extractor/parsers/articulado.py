@@ -2170,11 +2170,32 @@ _EPIGRAFE_ARTICULO_RE = re.compile(r"^(?:El|La|Los|Las|Para)\s")
 _EPIGRAFE_FUTURO_RE = re.compile(r"\b[a-záéíóúñ]{2,}r(?:á|án)\b")
 
 
+_NOTA_DE_DEROGACION_DE_ENCABEZADO_RE = re.compile(
+    r"\(DEROGAD[OA]\s+CON\s+(?:LOS|EL)\s+ART[ÍI]CULOS?\s+QUE\s+L[OA]\s+INTEGRA")
+
+
+def _cierra_nota(salida: list[str], notas: re.Pattern) -> bool:
+    """¿Lo último de `salida` es una nota de reforma entera, en su renglón o
+    envuelta en dos o tres ('(REFORMADO PRIMER PÁRRAFO [N. DE E. REPUBLICADO],
+    P.O. 28 DE' / 'MARZO DE 2016)')?"""
+    previos = [x.strip() for x in salida[-6:] if x.strip()][-3:]
+    for n in range(1, len(previos) + 1):
+        nota = " ".join(previos[-n:])
+        abre = previos[-n]
+        if (notas.match(abre) and nota.endswith(")") and nota.count("(") == nota.count(")")
+                and (n == 1 or abre.count("(") > abre.count(")"))):
+            return True
+        if previos[-n].startswith("("):
+            return False
+    return False
+
+
 def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
                           notas: re.Pattern | None, *, sueltos: bool = False,
                           envuelto_en_minuscula: bool = False, largo: bool = False,
                           con_punto: bool = False,
-                          no_es_oracion: bool = False) -> tuple[list[str], dict[int, str]]:
+                          no_es_oracion: bool = False,
+                          tras_nota_es_texto: bool = False) -> tuple[list[str], dict[int, str]]:
     """Ley estatal cuyo PDF pone en el renglón del rótulo el epígrafe marginal
     del artículo ('Artículo 1. Sujetos obligados', y el texto en el renglón
     siguiente; el epígrafe puede envolver a un segundo renglón). Solo si casi
@@ -2299,8 +2320,18 @@ def _epigrafes_marginales(lineas: list[str], ART: re.Pattern,
             salida.append(lineas[i])
             i += 1
             continue
-        epigrafes[len(salida)] = epi
         previo = next((x.strip() for x in reversed(salida) if x.strip()), "")
+        epigrafes[len(salida)] = epi
+        if (tras_nota_es_texto and notas is not None and _cierra_nota(salida, notas)
+                and not (j < len(lineas) and lineas[j].strip() == previo)):
+            # Michoacán (`Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO`): con la
+            # nota de reforma antes del rótulo ('(REFORMADO, P.O. …)' / 'Artículo
+            # 119. Homicidio de persona menor de edad'), la nota abre el artículo
+            # y el epígrafe queda en el texto, entre la nota y el primer párrafo,
+            # en el orden del PDF (y también en el contexto).
+            salida.extend(lineas[i:j])
+            i = j
+            continue
         salida.append(lineas[i].strip()[:m.end()])
         i = j
         # La misma nota de reforma antes del rótulo y tras el epígrafe es una sola
@@ -2373,7 +2404,8 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             lineas, ART, notas, sueltos=lee(Rasgo.EPIGRAFE_EN_ROTULO_SUELTO),
             envuelto_en_minuscula=lee(Rasgo.EPIGRAFE_EN_ROTULO_ENVUELTO_EN_MINUSCULA),
             largo=lee(Rasgo.EPIGRAFE_EN_ROTULO_LARGO), con_punto=lee(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO),
-            no_es_oracion=lee(Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION))
+            no_es_oracion=lee(Rasgo.EPIGRAFE_EN_ROTULO_NO_ES_ORACION),
+            tras_nota_es_texto=lee(Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO))
     ultima = _ultima_aparicion(lineas, ART) if huecos else {}
 
     def nombre_suelto(s: str, continuacion: bool = False) -> bool:
@@ -2859,6 +2891,24 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             en_bloque = True
             continue
 
+        # Michoacán (`Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`): el nombre en
+        # MAYÚSCULAS de una sección derogada sin su rótulo ('(DEROGADA CON LOS
+        # ARTÍCULOS QUE LA INTEGRAN, P.O. 16 DE' / 'NOVIEMBRE DE 2012)' / 'DEL
+        # CONSEJO CONSULTIVO' / 'ARTÍCULO 199. …'): estructura, con su nota.
+        if (lee(Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION) and actual is not None and not en_bloque
+                and stripped.isupper() and len(stripped) <= 120 and stripped[-1:].isalpha()
+                and not ART.match(stripped) and not es_nota_bloque(stripped)
+                and _cierra_nota([x for x in lineas[max(0, i - 6):i]], _NOTA_DE_DEROGACION_DE_ENCABEZADO_RE)
+                and (siguiente_abre(i) or (
+                    (sig := next((lineas[j].strip() for j in range(i + 1, len(lineas))
+                                  if lineas[j].strip()), "")).isupper()
+                    and sig[-1:].isalpha() and len(sig) <= 60 and not ART.match(sig)
+                    and not es_nota_bloque(sig) and not _es_encabezado(sig)
+                    and siguiente_abre(next(j for j in range(i + 1, len(lineas)) if lineas[j].strip()))))):
+            fijar("epigrafe", stripped)
+            entra_bloque()
+            en_bloque = True
+            continue
         # Jalisco (`Rasgo.DEROGADO_ANTES_DE_ENCABEZADO`): 'Derogado' solo en su
         # renglón, justo antes del encabezado de un capítulo derogado, es de la
         # estructura.

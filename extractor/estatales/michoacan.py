@@ -81,7 +81,13 @@ FUERA = [
 FUERA_POR_DISENO = frozenset()
 
 # 'Capítulo Vigésimo' (Código de Justicia Administrativa): ver `Rasgo.ORDINAL_VIGESIMO`.
-PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO)
+# La nota antes del rótulo con epígrafe (Código Penal: '(REFORMADO, P.O. …)' /
+# 'Artículo 119. Homicidio de persona menor de edad'): ver
+# `Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO`. El nombre de una sección
+# derogada sin su rótulo (Ley Orgánica y de Procedimientos del Congreso):
+# `Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`.
+PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO, Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO,
+                          Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION)
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-23): estas leyes
 # de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia

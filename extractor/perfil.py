@@ -113,6 +113,16 @@ class Rasgo(Enum):
     # al rótulo no es su epígrafe si empieza con artículo determinado o 'Para',
     # o si lleva un verbo en futuro. Es el primer renglón del texto.
     EPIGRAFE_EN_ROTULO_NO_ES_ORACION = "epigrafe-en-rotulo-no-es-oracion"
+    # Michoacán: la nota de reforma va antes del rótulo con su epígrafe
+    # ('(REFORMADO, P.O. 25 DE ABRIL DE 2017)' / 'Artículo 119. Homicidio de
+    # persona menor de edad'). La nota abre el artículo, y el epígrafe, que el
+    # PDF pone entre ella y el texto, queda en el texto (y en el contexto).
+    EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO = "epigrafe-en-rotulo-tras-nota-es-texto"
+    # Michoacán: la sección derogada cuyo rótulo el PDF omite y deja su nota y
+    # su nombre en MAYÚSCULAS ('(DEROGADA CON LOS ARTÍCULOS QUE LA INTEGRAN, P.O.
+    # …)' / 'DEL CONSEJO CONSULTIVO'), con el artículo siguiente debajo: es
+    # estructura, no el final del artículo anterior.
+    NOMBRE_TRAS_NOTA_DE_DEROGACION = "nombre-tras-nota-de-derogacion"
     # La fracción que cierra sin puntuación ('…en las gacetas municipales para
     # que entre en vigor' / 'V. La posibilidad de considerar…'), sin el espacio
     # de un párrafo, seguida de la numeral romana que sigue a la que abrió unos
