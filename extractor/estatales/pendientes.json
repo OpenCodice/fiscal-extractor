@@ -97,10 +97,13 @@
     },
     {
       "estado": "michoacan",
-      "situacion": "pendiente",
+      "situacion": "publicado",
       "intentos": 1,
       "pista": "La constitución del estado se descarga de https://congresomich.site/wp-content/uploads/2026/04/20251202_CONSTITUCION-POLITI_122754923.pdf.",
-      "ultimo_intento": "2026-12-23"
+      "ultimo_intento": "2026-12-23",
+      "fecha": "2026-12-23",
+      "leyes": 13,
+      "corrida": "https://github.com/OpenCodice/fiscal-extractor/actions/runs/51369638343"
     },
     {
       "estado": "oaxaca",
