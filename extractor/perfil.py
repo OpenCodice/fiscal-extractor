@@ -157,6 +157,13 @@ class Rasgo(Enum):
     # Orgánica de la Administración Pública de Chiapas, art. 14): un renglón que
     # sigue en el siguiente se habría estirado hasta el margen.
     PARRAFO_CERRADO_AL_PIE_CORTO = "parrafo-cerrado-al-pie-corto"
+    # Michoacán: la última fracción de una lista (la anterior cierra con '; y,')
+    # cierra con punto al pie de la página, aunque su renglón llegue al margen
+    # ('XI. El colectivo a la preservación de bienes considerados como patrimonio
+    # cultural.' / 'Los derechos urbanos fundamentales…', Código de Desarrollo
+    # Urbano, 7 Undecies): la oración que abre la página siguiente es otro
+    # párrafo, el que cierra el artículo tras la lista.
+    ULTIMA_FRACCION_CERRADA_AL_PIE = "ultima-fraccion-cerrada-al-pie"
     # --- tablas sin bordes (Guanajuato) -------------------------------------
     # Una fila numerada de una tabla de dos columnas sin bordes cuyas dos
     # celdas dicen lo mismo y envuelven igual ('11. Dolores Hidalgo Cuna de la

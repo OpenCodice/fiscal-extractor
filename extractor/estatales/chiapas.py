@@ -259,10 +259,27 @@ PERFIL = ESTATAL_BASE.con(Rasgo.CITA_PARTIDA_EN_NUMERAL, Rasgo.CITA_DE_ARTICULO_
                                      _numeral_tras_nota_con_su_texto),
                           pre_paginas=(_rotulos_abreviados_con_letra, _parrafo_se_deroga_tras_su_nota,
                                        _formulas_al_pie_con_la_anterior))
+_SUBINDICE_SUELTO = re.compile(
+    r"(?m)^(.*\S\.)[ \t]*\n[ \t]*((?:[it](?:,[ \t]?t)?,?[ \t]*)+?)[ \t]*\n(?=[ \t]*[^\s])")
+
+
+def _subindice_suelto_con_el_siguiente(texto: str) -> str:
+    """Código Fiscal, 273 a 277 (las variables de las fórmulas de distribución a
+    los municipios): el PDF escribe los subíndices de una definición ('NI' con su
+    'i', 'MP' con su 'i,t') en un renglón propio, debajo de la definición que
+    cierra con punto ('…del municipio en el año t.' / 'i' / '∑ NI : Es el
+    número…'). Ese renglón de solo subíndices no es un párrafo: sigue en el
+    renglón siguiente, como ya lo lee el parser cuando la página no corta ahí
+    ('i i IM : Es el Índice…', 't Ni,t Es el número…')."""
+    return _SUBINDICE_SUELTO.sub(r"\1\n\2 ", texto)
+
+
 # El Código de Ejecución de Sanciones pone a cada artículo un epígrafe de una
 # oración en el renglón de su rótulo ('Artículo 213.- Impugnación de
 # constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
 PERFIL_POR_LEY = {
+    # 'año t.' / 'i' / '∑ NI : Es el número…' (273 a 277).
+    "codigo-fiscal": PERFIL.con(pre_texto=(_subindice_suelto_con_el_siguiente,)),
     "codigo-de-ejecucion-de-sanciones-penales-y-medidas-de-libertad-anticipada":
         PERFIL.con(Rasgo.ROTULO_EPIGRAFE_CON_GUION),
     # Cierra párrafos al pie de la página en un renglón corto con punto, y la

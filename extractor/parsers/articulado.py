@@ -929,6 +929,27 @@ def _fraccion_consecutiva(crudos: list, a: int, siguiente: str, atras: int = 12)
         if previa:
             return previa.group(2) == m.group(2) and _de_romano(previa.group(1)) == n - 1
     return False
+_FIN_DE_PENULTIMA_FRACCION_RE = re.compile(r";\s*(?:y|o|e|u),?$")
+_ABRE_ORACION_CAPITAL_RE = re.compile(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]+,?\s+[a-záéíóúüñ]")
+
+
+def _ultima_fraccion_cerrada(crudos: list, a: int, siguiente: str, atras: int = 6) -> bool:
+    """¿El renglón `a` cierra con punto la última fracción de una lista (la que
+    abre unos renglones antes, tras una que cierra con '; y,'), y `siguiente`
+    abre una oración que no es fracción?"""
+    if not re.search(r"[a-záéíóúüñ]\.$", crudos[a][2]["texto"]):
+        return False
+    if not _ABRE_ORACION_CAPITAL_RE.match(siguiente) or _ABRE_ESTRUCTURA_RE.match(siguiente):
+        return False
+    for k in range(a, max(a - atras, 0), -1):
+        texto = crudos[k][2]["texto"]
+        if k < a and re.search(r"[.;:]$", texto):
+            return False
+        if _NUMERAL_DE_FRACCION_RE.match(texto):
+            return bool(_FIN_DE_PENULTIMA_FRACCION_RE.search(crudos[k - 1][2]["texto"]))
+    return False
+
+
 _INCISO_DE_LETRA_CON_PUNTO_RE = re.compile(r"^[a-zñ]\.\s+[A-ZÁÉÍÓÚÑ]")
 _FRACCION_O_INCISO_RE = re.compile(r"^(?:[IVXL]{1,6}\.|[a-zñ]\))\s+[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]")
 # Renglón de una lista numerada a varias columnas ('1.- Abalá 28.- Dzilam de
@@ -1267,6 +1288,15 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                     and ra["margen"] - ra["x1"] >= _HUECO_PARRAFO_CERRADO
                     and re.search(r"[a-záéíóúüñ]\.$", ra["texto"])
                     and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]+,?\s+[a-záéíóúüñ]", rb["texto"])):
+                return True
+            # Michoacán (`Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE`): la última
+            # fracción de la lista (la anterior cierra con '; y,') cierra con
+            # punto al pie de la página ('XI. El colectivo… patrimonio
+            # cultural.' / 'Los derechos urbanos fundamentales…'): aunque su
+            # renglón llegue al margen, la oración de la página siguiente abre
+            # otro párrafo.
+            if (lee(Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE)
+                    and _ultima_fraccion_cerrada(crudos, a, rb["texto"])):
                 return True
             # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre
             # la página lleva sangría ('…días-multa.' / '      Esta sanción se

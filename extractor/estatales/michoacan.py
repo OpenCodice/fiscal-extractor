@@ -85,9 +85,12 @@ FUERA_POR_DISENO = frozenset()
 # 'Artículo 119. Homicidio de persona menor de edad'): ver
 # `Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO`. El nombre de una sección
 # derogada sin su rótulo (Ley Orgánica y de Procedimientos del Congreso):
-# `Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`.
+# `Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`. La última fracción que cierra al pie
+# de la página ('XI. … patrimonio cultural.' / 'Los derechos urbanos…', Código
+# de Desarrollo Urbano, 7 Undecies): `Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE`.
 PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO, Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO,
-                          Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION)
+                          Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION,
+                          Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE)
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-23): estas leyes
 # de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
@@ -101,3 +104,11 @@ _A_LEYES = {
 }
 LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
 FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
+
+# Código Penal: el epígrafe del rótulo cierra a veces con punto ('Artículo 8.
+# Principio de punibilidad independiente.', con el texto debajo); es epígrafe
+# como el de los demás artículos ('Artículo 7. Principio de no trascendencia de
+# la sanción'), no el primer párrafo.
+PERFIL_POR_LEY = {
+    "codigo-penal": PERFIL.con(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO),
+}
