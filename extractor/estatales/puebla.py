@@ -40,7 +40,7 @@ _NUMERO_DE_NOTA = r"^\d{1,4}(?:\.(?=[A-ZÁÉÍÓÚ]))?\s*"
 _DE_LA_PARTE = r"(?:\s+del?\s+(?:la\s+)?(?i:" + _PARTE + r")(?:\s+[IVXLC]+)?)?,?"
 NOTAS = (_NUMERO_DE_NOTA + r"(?:" + _PARRAFO_ORDINAL + "|" + _PARTE + ")" + r"(?:\s+(?:y|e)\s+" + _PARTE + r")*"
          + _DE_LA_PARTE + r"\s+"
-         r"(?:(?:re?formad|adicionad|[Dd]erogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
+         r"(?:(?:re?formad|refomad|adicionad|adiconad|[Dd]erogad|modificad)[oa01]s?|adicionando|fe\s+de\s+erratas[oa]s?)\b[^\n]*$"
          # Y las que no dicen la parte y el verbo así: '51 Nota aclaratoria del
          # 08/feb/2012.', '241 Reforma publicada el 29 de diciembre de 1995.', '112
          # Reforma de la denominación del capitulo II, 15/abril/2013.', '148 Fracción
@@ -74,6 +74,33 @@ def _corte_tras_marca_de_nota(texto: str) -> str:
     return "\n".join(salida)
 
 
+_ORDINAL_DE_ENUMERACION_RE = re.compile(r"^[ \t]*(\d{1,2})º[ \t]+[A-ZÁÉÍÓÚÑ]")
+# Hasta cuántos renglones atrás se busca el elemento anterior de la enumeración.
+_ALCANCE_DEL_ORDINAL = 12
+
+
+def _corte_antes_del_ordinal(texto: str) -> str:
+    """Enumeraciones con ordinales ('1º Que no sea contraria al orden público;',
+    Código Civil, 11): cada elemento es su párrafo. Tras el que cierra con 'y,'
+    ('3º Que se haga por escrito en todo caso; y,' / '4º Que si se hace por
+    convenio:') el siguiente se pegaba al anterior. Un renglón que abre con el
+    ordinal que sigue al de un renglón de poco antes empieza párrafo."""
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    for k, ln in enumerate(lineas):
+        m = _ORDINAL_DE_ENUMERACION_RE.match(ln)
+        if m and int(m[1]) > 1 and salida and salida[-1].strip() and salida[-1].rstrip().endswith((",", ";")):
+            previo = str(int(m[1]) - 1) + "º"
+            for atras in salida[-1:-_ALCANCE_DEL_ORDINAL - 1:-1]:
+                if not atras.strip():
+                    break
+                if atras.lstrip().startswith(previo + " "):
+                    salida.append("")
+                    break
+        salida.append(ln)
+    return "\n".join(salida)
+
+
 _MARCA_PEGADA_RE = re.compile(r"[.;:](\d{1,4})$")
 # Hasta dónde se busca la nota de una marca pegada: su página, o el final del
 # artículo si `_notas_al_pie_tras_el_parrafo` la llevó ahí.
@@ -101,7 +128,7 @@ def _corte_tras_marca_pegada(texto: str) -> str:
     return "\n".join(salida)
 
 
-_VERBO_DE_NOTA_RE = re.compile(r"\b(?:reformad|adicionad|derogad|recorrid)[oa]s?\b")
+_VERBO_DE_NOTA_RE = re.compile(r"\b(?:reformad|refomad|adicionad|adiconad|derogad|recorrid)[oa]s?\b")
 _FECHA_DE_NOTA_RE = re.compile(r"\d{1,2}\s*/\s*[A-Za-z]{3}\s*/\s*\d{4}|\bde\s+(?:1[89]|20)\d\d\b")
 
 
@@ -245,7 +272,7 @@ _ORDINAL = (r"(?:[IVXLCDM]+|[ÚU]NIC[OA]|PRIMER[OA]|SEGUND[OA]|TERCER[OA]|CUART[
             r"VIG[ÉE]SIM[OA](?:\s+[A-ZÁÉÍÓÚ]+)?)")
 _ENCABEZADO_EN_UN_RENGLON_RE = re.compile(
     r"^(?P<rot>(?:LIBRO|T[ÍI]TULO|CAP[ÍI]TULO|CAPITULO|SECCI[ÓO]N|SECCION)\s+" + _ORDINAL + r")"
-    r"(?P<guion>_)?(?P<marca>\d{1,4})?(?:\s+(?P<nombre>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.\-]+?))?\s*$")
+    r"(?P<guion>_)?(?P<marca>\d{1,4})?(?:\s+(?P<nombre>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.\-]+?)(?P<marca_final>(?<=[A-ZÁÉÍÓÚÑ])\d{1,4})?)?\s*$")
 _NOMBRE_CON_MARCA_RE = re.compile(r"^(?P<nombre>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.\-]*[A-ZÁÉÍÓÚÑ])(?P<marca>\d{1,4})$")
 
 
@@ -261,7 +288,7 @@ def _encabezados_con_marca(texto: str) -> str:
         if m and (m["marca"] or m["nombre"] or m["guion"]):
             salida.append(m["rot"] + (m["guion"] or "") + (" " + m["marca"] if m["marca"] else ""))
             if m["nombre"]:
-                salida.append(m["nombre"])
+                salida.append(m["nombre"] + (" " + m["marca_final"] if m["marca_final"] else ""))
             continue
         m = _NOMBRE_CON_MARCA_RE.match(s)
         if m and len(m["nombre"]) >= 8:
@@ -307,12 +334,39 @@ def _por_renglones(paso):
     return sobre_paginas
 
 
+_ROTULO_GUION_SUFIJO_LLAMADA_RE = re.compile(
+    r"(?m)^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+\d+)-(bis|Bis|BIS|ter|Ter|TER)(?=\d{1,4}[ \t]*$)")
+
+
+def _rotulo_con_guion_y_llamada(paginas: list[str]) -> list[str]:
+    """'Artículo 477-Bis151', 'Artículo 610-bis207' (Código Civil): el sufijo
+    va unido al número con un guion y la llamada de la nota pegada a él. Es el
+    rótulo 'Artículo 477 Bis' con la llamada 151, como 'Artículo 312 Bis566': se
+    escribe así para que los pasos de la llamada lo reconozcan (sin esto la
+    marca quedaba en la clave del artículo, 477-bis-151, y su nota en otro)."""
+    return [_ROTULO_GUION_SUFIJO_LLAMADA_RE.sub(lambda m: m[1] + " " + m[2].capitalize(), t)
+            for t in paginas]
+
+
+_FRACCION_CON_LLAMADA_SOLA_RE = re.compile(
+    r"(?m)^([ \t]*[IVXLC]+\.)[ \t]+(\d{1,4})[ \t]*\n([ \t]*Se deroga[.;])[ \t]*$")
+
+
+def _fraccion_derogada_con_llamada(paginas: list[str]) -> list[str]:
+    """'IV. 292' / 'Se deroga.' (Código Civil, 888): la llamada de la nota va
+    tras el numeral y el texto de la fracción en el renglón siguiente. Es la
+    fracción 'IV. Se deroga.' con su llamada, como la escribe la ley en las
+    demás ('III. Se deroga.93'); sin esto el numeral quedaba en un párrafo
+    suelto, con la nota entre él y su texto."""
+    return [_FRACCION_CON_LLAMADA_SOLA_RE.sub(r"\1 \3\2", t) for t in paginas]
+
+
 # Una nota al pie: su número (el que sigue al de la nota anterior, a veces sin
 # espacio: '346Párrafo adicionado…') y un texto con fecha o con la reforma.
 # O con un punto pegado entre el número y el texto ('37.Párrafo adicionado…').
 _INICIO_NOTA_RE = re.compile(r"(\d{1,4})(?:\.(?=[A-ZÁÉÍÓÚ]))?\s*(?=[A-ZÁÉÍÓÚ“\"])")
 _DICE_REFORMA_RE = re.compile(
-    r"(?i)\b(?:1[89]\d\d|20\d\d)\b|/[a-z]{3}/|reformad|adicionad|derogad|modificad|decreto|reforma")
+    r"(?i)\b(?:1[89]\d\d|20\d\d)\b|/[a-z]{3}/|reformad|refomad|adicionad|adiconad|derogad|modificad|decreto|reforma")
 # Una nota completa termina en punto, comilla o paréntesis, o en la fecha
 # ('… el 17/jun/2011'); si no ('… el 22/ago/2015 y el'), sigue en el renglón
 # siguiente ('29/jul/2020.').
@@ -423,6 +477,11 @@ def _nota_de_rotulo_con_marca(s: str, salida: list) -> dict | None:
     for k in range(len(salida) - 1, max(-1, len(salida) - 1 - _ALCANCE_DEL_ENCABEZADO), -1):
         e = _ENCABEZADO_EN_UN_RENGLON_RE.match(salida[k].strip())
         if e and e["marca"] == n[1] and not e["nombre"] and not e["guion"]:
+            return {"n": n[1]}
+        # O al final del nombre, en el mismo renglón que el rótulo ('SECCIÓN
+        # TERCERA EXTINCIÓN DE LAS INSCRIPCIONES444' / 'Se deroga.', Código Civil,
+        # antes del 3008).
+        if e and e["marca_final"] == n[1] and not e["marca"] and not e["guion"]:
             return {"n": n[1]}
     return None
 
@@ -838,12 +897,13 @@ def _ordinal_separado(texto: str) -> str:
 # El encabezado derogado se llama 'Sección derogada' (Código Civil, antes del 3318).
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRADA_CON_FECHA,
                           Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA, Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO,
-                          pre_paginas=(_por_renglones(_notas_al_pie_tras_el_parrafo),
+                          pre_paginas=(_rotulo_con_guion_y_llamada, _fraccion_derogada_con_llamada,
+                                       _por_renglones(_notas_al_pie_tras_el_parrafo),
                                        _por_renglones(_nota_tras_su_llamada),
                                        _por_renglones(_nota_de_encabezado_con_su_encabezado)),
                           pre_texto=(_desde_el_primer_articulo, _nota_en_un_renglon, _encabezados_con_marca, _membrete_antes_de_transitorios,
                                      _ordinal_separado, _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
-                                     _corte_tras_marca_de_nota, _corte_tras_marca_pegada))
+                                     _corte_tras_marca_de_nota, _corte_tras_marca_pegada, _corte_antes_del_ordinal))
 
 
 # La Ley del Notariado divide sus secciones en epígrafes de una letra ('A.
@@ -911,7 +971,10 @@ FUERA = [
           "Codigo_Civil_para_el_Estado_Libre_y_Soberano_de_Puebla",
           # 'I. DEFINICIÓN Y DIFERENTES CLASES DE FIANZA.' abre la Sección Primera del
           # Capítulo XX: un numeral romano con nombre, no una fracción del artículo anterior.
-          titulos_encabezado=("I. DEFINICIÓN Y DIFERENTES CLASES DE FIANZA.",)),
+          # 'IV. Reglas sobre la administración.' (tras el 723, pág. 252), igual: el
+          # índice lo da como encabezado ('REGLAS SOBRE LA ADMINISTRACIÓN').
+          titulos_encabezado=("I. DEFINICIÓN Y DIFERENTES CLASES DE FIANZA.",
+                              "IV. Reglas sobre la administración.")),
      "El texto termina con una sección derogada (el rótulo 'Sección Quinta' y 'Sección "
      "derogada') sin artículo después, y el extractor la deja pegada al último artículo."),
     (_pue("Código Penal del Estado Libre y Soberano de Puebla", "CP Pue", "Código Penal",
