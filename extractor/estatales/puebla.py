@@ -101,6 +101,34 @@ def _corte_antes_del_ordinal(texto: str) -> str:
     return "\n".join(salida)
 
 
+# El Código Civil numera también con coma o con una 'o' volada ('1, Desde que se
+# cumpla la mayor edad:', '2o notificarse al deudor; y,').
+_NUMERAL_DE_ENUMERACION_RE = re.compile(r"^[ \t]*(\d{1,2})(,|o)[ \t]+[A-Za-zÁÉÍÓÚáéíóúÑñ]")
+
+
+def _corte_antes_del_numeral(texto: str) -> str:
+    """Como `_corte_antes_del_ordinal`, con los numerales '2,' y '2o': tras el
+    elemento que cierra con 'o,' o 'y,' ('2, Desde que se hayan recibido los
+    bienes y la cuenta de la tutela; o,' / '3, Desde que cesó la incapacidad…',
+    Código Civil, 776) el siguiente se pegaba al anterior. Un renglón que abre
+    con el numeral que sigue al de un renglón de poco antes, con la misma marca,
+    empieza párrafo."""
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    for ln in lineas:
+        m = _NUMERAL_DE_ENUMERACION_RE.match(ln)
+        if m and int(m[1]) > 1 and salida and salida[-1].strip() and salida[-1].rstrip().endswith((",", ";")):
+            previo = re.compile(r"[ \t]*" + str(int(m[1]) - 1) + re.escape(m[2]) + r"[ \t]+[A-Za-zÁÉÍÓÚáéíóúÑñ]")
+            for atras in salida[-1:-_ALCANCE_DEL_ORDINAL - 1:-1]:
+                if not atras.strip():
+                    break
+                if previo.match(atras):
+                    salida.append("")
+                    break
+        salida.append(ln)
+    return "\n".join(salida)
+
+
 _MARCA_PEGADA_RE = re.compile(r"[.;:](\d{1,4})$")
 # Hasta dónde se busca la nota de una marca pegada: su página, o el final del
 # artículo si `_notas_al_pie_tras_el_parrafo` la llevó ahí.
@@ -736,6 +764,19 @@ _FIN_DE_ARTICULO_RE = re.compile(
     r"TRANSITORIOS?)\b")
 
 
+def _epigrafe_en_mayusculas(texto: list, es_nota: list, j: int) -> bool:
+    """¿El renglón `j` es un epígrafe en MAYÚSCULAS sin palabra clave ('DAÑO EN
+    LOS BIENES') con el rótulo del artículo siguiente justo debajo? Cierra el
+    artículo anterior: la nota de su rótulo ('Artículo 1997395', Código Civil)
+    va antes de él, no tras él."""
+    s = texto[j].strip()
+    if not (s.isupper() and s[-1:].isalpha() and len(s) <= 120):
+        return False
+    sig = next((texto[x].strip() for x in range(j + 1, len(texto))
+                if texto[x].strip() and not es_nota[x]), "")
+    return bool(_ROTULO_BASE_RE.match(sig))
+
+
 def _nota_tras_su_llamada(lineas: list) -> list:
     """Las notas al pie van al fondo de la página, y el texto las dejaba en el
     artículo que corre ahí, no en el que anotan ('ARTÍCULO 40 TER3' … 'ARTÍCULO
@@ -856,7 +897,8 @@ def _nota_tras_su_llamada(lineas: list) -> list:
             for j in range(k + 1, len(texto)):
                 if es_nota[j] or not texto[j].strip():
                     continue
-                if _FIN_DE_ARTICULO_RE.match(texto[j].strip()) or _ENCABEZADO_MIXTO_RE.fullmatch(texto[j].strip()):
+                if (_FIN_DE_ARTICULO_RE.match(texto[j].strip()) or _ENCABEZADO_MIXTO_RE.fullmatch(texto[j].strip())
+                        or _epigrafe_en_mayusculas(texto, es_nota, j)):
                     break
                 destino = j
             if destino == k:
@@ -897,13 +939,15 @@ def _ordinal_separado(texto: str) -> str:
 # El encabezado derogado se llama 'Sección derogada' (Código Civil, antes del 3318).
 PERFIL = ESTATAL_BASE.con(Rasgo.PREAMBULO_ANTES_DEL_ARTICULO_1, Rasgo.NOTA_CERRADA_CON_FECHA,
                           Rasgo.SIGUE_CON_PALABRA_DE_UNA_LETRA, Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO,
+                          Rasgo.EPIGRAFE_MAYUSCULAS_TRAS_FRACCION_ABIERTA,
                           pre_paginas=(_rotulo_con_guion_y_llamada, _fraccion_derogada_con_llamada,
                                        _por_renglones(_notas_al_pie_tras_el_parrafo),
                                        _por_renglones(_nota_tras_su_llamada),
                                        _por_renglones(_nota_de_encabezado_con_su_encabezado)),
                           pre_texto=(_desde_el_primer_articulo, _nota_en_un_renglon, _encabezados_con_marca, _membrete_antes_de_transitorios,
                                      _ordinal_separado, _marca_de_nota_en_el_rotulo, _sin_marca_tras_el_rotulo,
-                                     _corte_tras_marca_de_nota, _corte_tras_marca_pegada, _corte_antes_del_ordinal))
+                                     _corte_tras_marca_de_nota, _corte_tras_marca_pegada, _corte_antes_del_ordinal,
+                                     _corte_antes_del_numeral))
 
 
 # La Ley del Notariado divide sus secciones en epígrafes de una letra ('A.

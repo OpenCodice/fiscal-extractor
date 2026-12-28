@@ -3021,7 +3021,17 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                          or (lee(Rasgo.EPIGRAFE_TRAS_PARRAFO_SIN_PUNTO) and anterior[-1:].isalpha() and not stripped.isupper()
                              and (nota_y_articulo(i) or (
                                  usa_epigrafes() and _articulo_justo_despues(lineas, i, abre_articulo)))
-                             and not _FIN_DE_ORACION_ABIERTA_RE.search(anterior)))
+                             and not _FIN_DE_ORACION_ABIERTA_RE.search(anterior))
+                         # Puebla (`Rasgo.EPIGRAFE_MAYUSCULAS_TRAS_FRACCION_ABIERTA`):
+                         # la última fracción sin punto final ('…concurso del
+                         # deudor; o,', '…interrumpir la prescripción') y el
+                         # epígrafe en MAYÚSCULAS ('SIMULACIÓN DE ACTOS
+                         # JURÍDICOS') con el rótulo del artículo justo debajo.
+                         or (lee(Rasgo.EPIGRAFE_MAYUSCULAS_TRAS_FRACCION_ABIERTA)
+                             and stripped.isupper() and stripped[-1:].isalpha()
+                             and (anterior[-1:].isalpha() or anterior.endswith(","))
+                             and not anterior.isupper() and not ART.match(anterior)
+                             and _articulo_justo_despues(lineas, i, abre_articulo)))
                     # La segunda línea de una nota envuelta ('DE 2024)') no es un rótulo.
                     and not (lee(Rasgo.NOTA_ENVUELTA_NO_ES_ROTULO) and es_nota_bloque(anterior) and _nota_abierta(anterior))
                     and not (lee(Rasgo.EPIGRAFE_SIN_ORACIONES) and oraciones_hasta_articulo(i))

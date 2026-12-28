@@ -50,6 +50,7 @@ class Rasgo(Enum):
     DEROGADO_FINAL_ES_TEXTO = "derogado-final-es-texto"
     EPIGRAFE_TRAS_DEROGADO = "epigrafe-tras-derogado"
     EPIGRAFE_TRAS_PARRAFO_SIN_PUNTO = "epigrafe-tras-parrafo-sin-punto"
+    EPIGRAFE_MAYUSCULAS_TRAS_FRACCION_ABIERTA = "epigrafe-mayusculas-tras-fraccion-abierta"
     NOTA_ENVUELTA_NO_ES_ROTULO = "nota-envuelta-no-es-rotulo"
     EPIGRAFE_SIN_ORACIONES = "epigrafe-sin-oraciones"
     EPIGRAFE_TRAS_COMILLA_DE_CIERRE = "epigrafe-tras-comilla-de-cierre"
