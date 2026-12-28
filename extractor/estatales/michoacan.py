@@ -87,10 +87,13 @@ FUERA_POR_DISENO = frozenset()
 # derogada sin su rótulo (Ley Orgánica y de Procedimientos del Congreso):
 # `Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`. La última fracción que cierra al pie
 # de la página ('XI. … patrimonio cultural.' / 'Los derechos urbanos…', Código
-# de Desarrollo Urbano, 7 Undecies): `Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE`.
+# de Desarrollo Urbano, 7 Undecies): `Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE`. La
+# entrada 'Municipio; Cabecera' al pie de la página (Ley Orgánica Municipal,
+# art. 3): `Rasgo.ENTRADA_NOMBRE_Y_CABECERA_AL_PIE`.
 PERFIL = ESTATAL_BASE.con(Rasgo.ORDINAL_VIGESIMO, Rasgo.EPIGRAFE_EN_ROTULO_TRAS_NOTA_ES_TEXTO,
                           Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION,
-                          Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE)
+                          Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE,
+                          Rasgo.ENTRADA_NOMBRE_Y_CABECERA_AL_PIE)
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-23): estas leyes
 # de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia

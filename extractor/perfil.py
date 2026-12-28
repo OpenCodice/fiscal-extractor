@@ -164,6 +164,12 @@ class Rasgo(Enum):
     # Urbano, 7 Undecies): la oración que abre la página siguiente es otro
     # párrafo, el que cierra el artículo tras la lista.
     ULTIMA_FRACCION_CERRADA_AL_PIE = "ultima-fraccion-cerrada-al-pie"
+    # Michoacán: la lista de municipios y cabeceras ('Copándaro; Copándaro de
+    # Galeana' / 'Cotija; Cotija de la Paz', Ley Orgánica Municipal, art. 3)
+    # lleva una entrada por renglón, cada una su párrafo; la que cierra la
+    # página y la que abre la siguiente también, aunque en el salto de página
+    # no haya espacio entre párrafos que medir.
+    ENTRADA_NOMBRE_Y_CABECERA_AL_PIE = "entrada-nombre-y-cabecera-al-pie"
     # --- tablas sin bordes (Guanajuato) -------------------------------------
     # Una fila numerada de una tabla de dos columnas sin bordes cuyas dos
     # celdas dicen lo mismo y envuelven igual ('11. Dolores Hidalgo Cuna de la

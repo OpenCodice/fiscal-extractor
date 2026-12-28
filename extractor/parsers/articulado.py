@@ -957,6 +957,13 @@ _FRACCION_O_INCISO_RE = re.compile(r"^(?:[IVXL]{1,6}\.|[a-zñ]\))\s+[A-ZÁÉÍÓ
 _ENTRADA_DE_LISTA_RE = re.compile(r"(?:^|\s)\d{1,3}\.-\s+[A-ZÁÉÍÓÚÑ]")
 
 
+# Michoacán (`Rasgo.ENTRADA_NOMBRE_Y_CABECERA_AL_PIE`): un renglón entero con
+# una entrada 'Nombre; Cabecera' (cada parte de una a seis palabras con
+# mayúscula inicial, sin más puntuación).
+_NOMBRE_PROPIO = r"[A-ZÁÉÍÓÚÑ][A-Za-záéíóúüñÁÉÍÓÚÑ]*(?:\s+[A-Za-záéíóúüñÁÉÍÓÚÑ0-9]+){0,5}"
+_ENTRADA_NOMBRE_Y_CABECERA_RE = re.compile(rf"^{_NOMBRE_PROPIO};\s{_NOMBRE_PROPIO}$")
+
+
 def _renglon_de_lista_en_columnas(texto: str) -> bool:
     return len(_ENTRADA_DE_LISTA_RE.findall(texto)) >= 3
 _ABRE_ESTRUCTURA_RE = re.compile(
@@ -1297,6 +1304,12 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
             # otro párrafo.
             if (lee(Rasgo.ULTIMA_FRACCION_CERRADA_AL_PIE)
                     and _ultima_fraccion_cerrada(crudos, a, rb["texto"])):
+                return True
+            # Michoacán (`Rasgo.ENTRADA_NOMBRE_Y_CABECERA_AL_PIE`): 'Copándaro;
+            # Copándaro de Galeana' / 'Cotija; Cotija de la Paz'.
+            if (lee(Rasgo.ENTRADA_NOMBRE_Y_CABECERA_AL_PIE)
+                    and _ENTRADA_NOMBRE_Y_CABECERA_RE.match(ra["texto"])
+                    and _ENTRADA_NOMBRE_Y_CABECERA_RE.match(rb["texto"])):
                 return True
             # Yucatán (`Rasgo.SANGRIA_TRAS_SALTO_DE_PAGINA`): el párrafo que abre
             # la página lleva sangría ('…días-multa.' / '      Esta sanción se
