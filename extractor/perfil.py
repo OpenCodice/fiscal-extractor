@@ -249,6 +249,14 @@ class Rasgo(Enum):
     # Administrativa de Michoacán): es estructura, como 'Capítulo Décimo
     # Noveno', y no texto del artículo anterior.
     ORDINAL_VIGESIMO = "ordinal-vigesimo"
+    # Un rótulo completo fuera del orden de la numeración, entre un artículo y
+    # el que le sigue: 'ARTICULO 12.' entre el 10 y el 11 (Código Fiscal de
+    # Michoacán, el PDF imprime 10, 12, 11, 13), 'Artículo 259 A.-' entre el
+    # 250 y el 251 (Código Fiscal de Chiapas). Es un artículo, no una cita: su
+    # rótulo cierra con punto y abre una oración tras un fin de oración o una
+    # nota, el rótulo siguiente es el esperado y esa clave no vuelve a
+    # aparecer como rótulo. La numeración sigue donde iba.
+    ROTULO_FUERA_DE_ORDEN = "rotulo-fuera-de-orden"
 
 
 @dataclass(frozen=True)

@@ -279,7 +279,9 @@ def _subindice_suelto_con_el_siguiente(texto: str) -> str:
 # constancias en Trabajo a Favor de la Comunidad.'), que es su propio párrafo.
 PERFIL_POR_LEY = {
     # 'año t.' / 'i' / '∑ NI : Es el número…' (273 a 277).
-    "codigo-fiscal": PERFIL.con(pre_texto=(_subindice_suelto_con_el_siguiente,)),
+    # 'Artículo 259 A.-' entre el 250 y el 251 (pág. 124): `Rasgo.ROTULO_FUERA_DE_ORDEN`.
+    "codigo-fiscal": PERFIL.con(Rasgo.ROTULO_FUERA_DE_ORDEN,
+                                pre_texto=(_subindice_suelto_con_el_siguiente,)),
     "codigo-de-ejecucion-de-sanciones-penales-y-medidas-de-libertad-anticipada":
         PERFIL.con(Rasgo.ROTULO_EPIGRAFE_CON_GUION),
     # Cierra párrafos al pie de la página en un renglón corto con punto, y la

@@ -1782,6 +1782,42 @@ def es_rotulo_corto(s: str, maximo: int = EPIGRAFE_MAX_ESTATAL) -> bool:
     return len(s) <= maximo and "," not in s
 
 
+_ROTULO_CON_PUNTO_RE = re.compile(r"\s*[A-ZÑ]?\s*\.-?\s*$")
+
+
+def _rotulo_fuera_de_orden(lineas: list[str], i: int, am: re.Match, ART: re.Pattern,
+                           actual, esperado: int, clave: tuple, abiertos: set,
+                           en_bloque: bool, anterior: str, es_nota_bloque) -> bool:
+    """`Rasgo.ROTULO_FUERA_DE_ORDEN`: ¿el rótulo del renglón `i` ('ARTICULO 12.
+    La circunstancia…' entre el 10 y el 11; 'Artículo 259 A.- Los sujetos…'
+    entre el 250 y el 251) es un artículo que el PDF imprime fuera del orden de
+    su numeración?"""
+    numero, letra, guion_num, ordinal, ord_num, sub_letra = clave
+    stripped = lineas[i].strip()
+    if (actual is None or en_bloque or numero <= actual.numero or numero == esperado
+            or guion_num or ordinal or ord_num or sub_letra or clave in abiertos):
+        return False
+    # El rótulo cierra con punto y abre una oración: no es una cita.
+    if (not _ROTULO_CON_PUNTO_RE.fullmatch(stripped[am.end(1):am.end()])
+            or not re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]", stripped[am.end():])):
+        return False
+    if not (anterior.endswith((".", ".)", ");", ").")) or es_nota_bloque(anterior)):
+        return False
+
+    def rotulo(ln: str):
+        m = ART.match(ln.strip())
+        if (not m or m.group(3) or m.group(4)
+                or not _ROTULO_CON_PUNTO_RE.fullmatch(ln.strip()[m.end(1):m.end()])
+                or not re.match(r"[A-ZÁÉÍÓÚÑ(]", ln.strip()[m.end():])):
+            return None
+        return int(m.group(1).replace(",", "")), (m.group(2) or "").upper()
+
+    siguiente = next((r for ln in lineas[i + 1:i + 80] if (r := rotulo(ln))), None)
+    if siguiente != (esperado, ""):
+        return False
+    return not any(rotulo(ln) == (numero, letra) for ln in lineas[i + 1:])
+
+
 def _articulo_justo_despues(lineas: list[str], i: int, abre_articulo) -> bool:
     """Estatal: ¿el siguiente renglón con texto tras el `i` es el rótulo de un
     artículo? (El epígrafe marginal sin nota de reforma entre medias, en una ley
@@ -3197,6 +3233,13 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             # guion tras el número y con 'de esta Ley' o 'siguiente', es la cita.
             if actual is not None and es_cita_federal(stripped, am):
                 es_siguiente = es_variante = False
+            # `Rasgo.ROTULO_FUERA_DE_ORDEN`: 'ARTICULO 12.' entre el 10 y el 11.
+            fuera_de_orden = (
+                lee(Rasgo.ROTULO_FUERA_DE_ORDEN) and not es_siguiente and not es_variante
+                and _rotulo_fuera_de_orden(lineas, i, am, ART, actual, esperado, clave, abiertos,
+                                           en_bloque, anterior, es_nota_bloque))
+            if fuera_de_orden:
+                es_variante = True
             if es_siguiente or es_variante:
                 abiertos.add(clave)
                 en_bloque = nota_previa = False
@@ -3229,6 +3272,10 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                     actual.n_previas = len(previas)
                 if es_siguiente or letra_abre:
                     esperado = numero + 1
+                    # El que el PDF imprimió antes, fuera de orden, ya está abierto.
+                    while (lee(Rasgo.ROTULO_FUERA_DE_ORDEN)
+                           and (esperado, "", "", "", "", "") in abiertos):
+                        esperado += 1
                 continue
 
         if actual is not None:

@@ -114,4 +114,6 @@ FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
 # la sanción'), no el primer párrafo.
 PERFIL_POR_LEY = {
     "codigo-penal": PERFIL.con(Rasgo.EPIGRAFE_EN_ROTULO_CON_PUNTO),
+    # El PDF imprime 'ARTICULO 12.' entre el 10 y el 11: `Rasgo.ROTULO_FUERA_DE_ORDEN`.
+    "codigo-fiscal": PERFIL.con(Rasgo.ROTULO_FUERA_DE_ORDEN),
 }
