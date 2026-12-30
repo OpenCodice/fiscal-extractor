@@ -91,7 +91,12 @@ def _nota_en_un_renglon(texto: str) -> str:
 # Fiscalía General). Sin quitarlo quedaba a media oración del artículo de esa
 # página ('…sin perjuicio de que se' / 'DECRETO 1326 Página 41 realice otro
 # registro…') o dentro del nombre de un capítulo.
-_PIE_DE_DECRETO_RE = re.compile(r"DECRETO\s+\d+\s+P[áa]gina\s+\d+")
+# Otros lo anteponen con el nombre de la ley y una barra ('Ley de Educación
+# para el Estado Libre y Soberano de Oaxaca/Decreto 1937 Página 13'): sin
+# quitarlo partía a media oración el artículo 21 y quedaba en el nombre de
+# varios capítulos.
+_NOMBRE_DEL_PIE = r"(?:[^/\n]{10,150}/)?"
+_PIE_DE_DECRETO_RE = re.compile(_NOMBRE_DEL_PIE + r"(?:DECRETO|Decreto)\s+\d+\s+P[áa]gina\s+\d+")
 _FRACCION_PIE = 0.9
 
 
@@ -219,7 +224,12 @@ FUERA = [
 ]
 FUERA_POR_DISENO: set[str] = set()
 
-PERFIL = ESTATAL_BASE.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
+# El inciso de letra con punto que abre renglón tras uno que cierra con ';'
+# justo en el margen ('…la experiencia será cuando menos cuatro años;' / 'm. No
+# tener parentesco con el Fiscal General;', Ley Orgánica de la Fiscalía
+# General, artículo 44) es otro inciso: la letra 'no cabe' solo en apariencia.
+PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
+                          Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
                           pre_texto=(_nota_en_un_renglon, _rotulo_con_ele),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
