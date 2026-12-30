@@ -100,10 +100,11 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 # allá de Quinquies y sus erratas ('323 Sextus', '135 Quitus', '356 CUARTER',
 # '152 Quinques', '1081 SEPTENDECIES', '1081 VIDECIES' del Código Civil de Veracruz;
 # '223 Septiedecies', '223 Vicies', '223 Unvicies', '223 Duovicies' de la Ley
-# Orgánica Municipal de Puebla).
+# Orgánica Municipal de Puebla; '664 Quinquedecies' del Código de Procedimientos
+# Civiles de Oaxaca).
 # Es otra regex para no cambiar la lectura de las leyes federales. El paréntesis
 # que sigue al rótulo ('Artículo 58 (Derogado)') es del texto.
-ORDINALES_ESTATAL = (ORDINALES + "|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
+ORDINALES_ESTATAL = (ORDINALES + "|Quinquedecies|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
                      "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Septendecies|Octodecies|Quinques|"
                      "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Vicies|"

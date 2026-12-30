@@ -121,6 +121,48 @@ def _sin_pie_de_decreto(paginas: list[str]) -> list[str]:
     return salida
 
 
+# El pie con la dirección del Congreso y el número de página
+# ('www.congresooaxaca.gob.mx 101', Código de Procedimientos Civiles). Sin
+# quitarlo quedaba a media oración del artículo que cruza el salto de página
+# ('…ampliará el plazo' / 'www.congresooaxaca.gob.mx 101 del emplazamiento…').
+_PIE_DE_SITIO_RE = re.compile(r"www\.congresooaxaca\.gob\.mx\s+(\d+)")
+
+
+def _sin_pie_de_sitio(paginas: list[str]) -> list[str]:
+    """Quita el pie 'www.congresooaxaca.gob.mx N' (el último renglón de la
+    página), si lo llevan casi todas las páginas y N es el número de esa
+    página, con el mismo desfase que en las demás."""
+    def ultimo(t: str) -> tuple[int, int] | None:
+        lineas = t.split("\n")
+        llenas = [k for k, ln in enumerate(lineas) if ln.strip()]
+        if not llenas:
+            return None
+        m = _PIE_DE_SITIO_RE.fullmatch(lineas[llenas[-1]].strip())
+        return (llenas[-1], int(m.group(1))) if m else None
+    finales = [ultimo(t) for t in paginas]
+    if not paginas or sum(f is not None for f in finales) < _FRACCION_PIE * len(paginas):
+        return paginas
+    desfase = Counter(f[1] - n for n, f in enumerate(finales) if f is not None).most_common(1)[0][0]
+    salida = []
+    for n, (t, f) in enumerate(zip(paginas, finales)):
+        if f is not None and f[1] - n == desfase:
+            salida.append("\n".join(ln for j, ln in enumerate(t.split("\n")) if j != f[0]))
+        else:
+            salida.append(t)
+    return salida
+
+
+# El rótulo del primer artículo escrito con ele en vez de uno ('Artículo l°.- El
+# ejercicio de las acciones civiles requiere:', Código de Procedimientos
+# Civiles): sin reconocerlo, el artículo 1 no tenía archivo y su texto se
+# perdía con el preámbulo. Solo la ele seguida del símbolo de ordinal.
+_ROTULO_CON_ELE_RE = re.compile(r"(?m)^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+)l(?=[ \t]*[°º][ \t]*[.\-])")
+
+
+def _rotulo_con_ele(texto: str) -> str:
+    return _ROTULO_CON_ELE_RE.sub(r"\g<1>1", texto)
+
+
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
     return ley("oaxaca", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=_RUTA + prefijo, orden="unico", notas=NOTAS,
@@ -179,8 +221,8 @@ FUERA_POR_DISENO: set[str] = set()
 
 PERFIL = ESTATAL_BASE.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
-                          pre_texto=(_nota_en_un_renglon,),
-                          pre_paginas=(_sin_pie_de_decreto,))
+                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele),
+                          pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
 # de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
