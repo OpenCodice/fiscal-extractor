@@ -8,7 +8,11 @@ con cada reforma: la ley se encuentra por el principio de su nombre y la página
 enlaza solo el vigente. Las notas de reforma, cuando las hay, van en el propio
 texto; la definición de cada ley las declara si el PDF las pone en renglón propio.
 """
+import re
+from collections import Counter
+
 from . import ley
+from ..perfil import ESTATAL_BASE, Rasgo
 
 MEDIO = "Periódico Oficial del Gobierno del Estado de Oaxaca"
 _INDICE = "https://www.congresooaxaca.gob.mx/legislaciones/legislacion_estatal.html"
@@ -21,7 +25,100 @@ NOTAS_EN_LINEA = (
     r"\((?i:(?:art[íi]culo|art\.|cap[íi]tulo|t[íi]tulo|secci[óo]n|libro|denominaci[óo]n|"
     r"p[áa]rrafo|fracci[óo]n|inciso|numeral|derogad|reformad|adicionad|se\s+(?:adiciona|reforma|deroga)|"
     r"fe\s+de|primer|segund|tercer|cuart|quint|[úu]ltim)[^()]*?(?:decreto|erratas)[^()]*)\)")
-NOTAS = r"^(?:" + NOTAS_EN_LINEA + r")$"
+# Muchas notas el PDF las deja sin paréntesis ('Artículo reformado mediante
+# Decreto Núm. 715, aprobado por la LXIV Legislatura el 10 de julio del 2019 y
+# publicado en el Periódico Oficial 34 Segunda Sección del 24 de agosto del
+# 2019.', 'Fracción XI del art. 27 reformada mediante decreto número 1244, …'),
+# con uno solo ('(Artículo adicionado mediante decreto número 591, … del 12 de
+# mayo del 2017', 'Artículo reformado mediante decreto número 2583, … del 28 de
+# agosto del 2021)') y en dos o tres renglones. Empiezan por lo que anotan y
+# acaban en la fecha de su publicación.
+_SUJETO_NOTA = (
+    # (no el rótulo de un artículo: 'ARTÍCULO 37.- Derogado mediante decreto …')
+    r"(?!\(?(?i:art[íi]culo|art\.)\s*\d+\S*(?:\s+[A-Za-z]+)?\s*[.\-:])"
+    r"\(?(?=[A-ZÁÉÍÓÚ])(?i:(?:(?:primer[ao]?|segund[oa]s?|tercer[ao]?|cuart[oa]|quint[oa]|[úu]ltim[oa])\s+)?"
+    r"(?:art[íi]culos?|art\.|fracci[óo]n(?:es)?|p[áa]rrafos?|incisos?(?:\s+[a-z]\))?|numeral(?:es)?|"
+    r"apartados?|cap[íi]tulos?|t[íi]tulos?|secci[óo]n(?:es)?|denominaci[óo]n|"
+    r"reforma\s+de\s+la\s+numeraci[óo]n|se\s+(?:adiciona|reforma|deroga)))(?=[\s,])")
+_INICIO_NOTA_RE = re.compile(
+    _SUJETO_NOTA + r"[^()]{0,160}?\bmediante\s+(?:el\s+)?(?i:decreto)\b")
+# La nota acaba en la fecha de su publicación ('… publicado en el Periódico
+# Oficial Extra del 11 de mayo del 2018'), a veces con lo que hizo el decreto
+# (', recorriéndose las subsecuentes fracciones.').
+_FECHA_FINAL = (
+    r"\b\d{1,2}\s+de\s+(?i:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|"
+    r"setiembre|octubre|noviembre|diciembre)\s+(?:del?\s+)?\d{4}\s*\)?"
+    r"(?:,\s+recorri[ée]ndose\s[^()]*)?\.?$")
+_FIN_NOTA_RE = re.compile(r"(?i:publicad[oa]|peri[óo]dico|P\.\s?O\.)[^()]*" + _FECHA_FINAL)
+_NOTA_SUELTA = _SUJETO_NOTA + r"[^()]*?\bmediante\s+(?:el\s+)?(?i:decreto)\b[^()]*?" + _FECHA_FINAL[:-1]
+NOTAS = r"^(?:" + NOTAS_EN_LINEA + r"|" + _NOTA_SUELTA + r")$"
+# Renglones que puede ocupar una nota.
+_MAX_RENGLONES_NOTA = 4
+
+
+def _nota_en_un_renglon(texto: str) -> str:
+    """Cada nota de reforma en un solo renglón, y la que no cierra su paréntesis
+    seguida de un renglón vacío: si no, su resto salía como un párrafo del
+    artículo, o el renglón siguiente (otra nota, el texto) entraba en ella."""
+    lineas = texto.split("\n")
+    salida: list[str] = []
+    i = 0
+    while i < len(lineas):
+        s = lineas[i].strip()
+        if not _INICIO_NOTA_RE.match(s):
+            salida.append(lineas[i])
+            i += 1
+            continue
+        nota, j = s, i + 1
+        while (not _FIN_NOTA_RE.search(nota) and j < len(lineas) and j - i < _MAX_RENGLONES_NOTA
+               and lineas[j].strip() and not _INICIO_NOTA_RE.match(lineas[j].strip())
+               and "(" not in lineas[j] and nota.count("(") >= nota.count(")")):
+            nota = nota + " " + lineas[j].strip()
+            j += 1
+        if not (_FIN_NOTA_RE.search(nota) and re.fullmatch(NOTAS, nota)):
+            salida.append(lineas[i])
+            i += 1
+            continue
+        salida.append(nota)
+        if nota.count("(") > nota.count(")") and j < len(lineas) and lineas[j].strip():
+            salida.append("")
+        i = j
+    return "\n".join(salida)
+
+
+# El pie que algunos PDF ponen en cada página con el decreto de expedición de
+# la ley y el número de página ('DECRETO 1326 Página 41', Ley Orgánica de la
+# Fiscalía General). Sin quitarlo quedaba a media oración del artículo de esa
+# página ('…sin perjuicio de que se' / 'DECRETO 1326 Página 41 realice otro
+# registro…') o dentro del nombre de un capítulo.
+_PIE_DE_DECRETO_RE = re.compile(r"DECRETO\s+\d+\s+P[áa]gina\s+\d+")
+_FRACCION_PIE = 0.9
+
+
+def _sin_pie_de_decreto(paginas: list[str]) -> list[str]:
+    """Quita el pie 'DECRETO N Página M' (el último renglón de la página), si
+    lo llevan casi todas las páginas. Si una nota que cruza el salto de página
+    ya se lo llevó a su renglón ('(Artículo adicionado … el 7 de agosto del 2018
+    DECRETO 1326 Página 15 y publicado …)'), se quita de ahí: el de esa página,
+    con el número que le toca."""
+    def ultimo(t: str) -> int | None:
+        lineas = t.split("\n")
+        llenas = [k for k, ln in enumerate(lineas) if ln.strip()]
+        return llenas[-1] if llenas and _PIE_DE_DECRETO_RE.fullmatch(lineas[llenas[-1]].strip()) else None
+    finales = [ultimo(t) for t in paginas]
+    if not paginas or sum(k is not None for k in finales) < _FRACCION_PIE * len(paginas):
+        return paginas
+    desfases = Counter(int(re.search(r"\d+$", t.split("\n")[k].strip()).group()) - n
+                       for n, (t, k) in enumerate(zip(paginas, finales)) if k is not None)
+    desfase = desfases.most_common(1)[0][0]
+    salida = []
+    for n, (t, k) in enumerate(zip(paginas, finales)):
+        if k is not None:
+            salida.append("\n".join(ln for j, ln in enumerate(t.split("\n")) if j != k))
+            continue
+        pie = re.compile(r"[ \t]+DECRETO\s+\d+\s+P[áa]gina\s+" + str(n + desfase) + r"(?=[ \t]+\S)")
+        salida.append(pie.sub("", t, count=1))
+    return salida
 
 
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
@@ -79,3 +176,8 @@ FUERA = [
      "se deja fuera hasta comprobar que su extracción queda fiel."),
 ]
 FUERA_POR_DISENO: set[str] = set()
+
+PERFIL = ESTATAL_BASE.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
+                          Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
+                          pre_texto=(_nota_en_un_renglon,),
+                          pre_paginas=(_sin_pie_de_decreto,))

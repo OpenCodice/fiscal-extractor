@@ -257,6 +257,13 @@ class Rasgo(Enum):
     # nota, el rótulo siguiente es el esperado y esa clave no vuelve a
     # aparecer como rótulo. La numeración sigue donde iba.
     ROTULO_FUERA_DE_ORDEN = "rotulo-fuera-de-orden"
+    # Oaxaca: el nombre de un Capítulo que cierra con punto, justo bajo su
+    # rótulo, dentro del bloque que sigue al nombre de su Título ('Titulo
+    # Tercero' / 'Del Gobierno Municipal.' / 'Capítulo I' / 'De la Integración
+    # e Instalación del Ayuntamiento.' / 'ARTÍCULO 29.-', Ley Orgánica
+    # Municipal): es estructura, como el nombre sin punto, y el bloque entero
+    # desemboca en el artículo.
+    NOMBRE_CON_PUNTO_BAJO_SU_ROTULO = "nombre-con-punto-bajo-su-rotulo"
 
 
 @dataclass(frozen=True)

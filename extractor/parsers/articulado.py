@@ -2635,7 +2635,15 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             if solo_estructura and not (
                     _es_encabezado(s) or es_nota_bloque(s) or nombre_suelto(s)
                     or nombre_suelto(s, continuacion=True)
-                    or re.fullmatch(r"[IVXLCDM]+", s)):
+                    or re.fullmatch(r"[IVXLCDM]+", s)
+                    # Oaxaca (`Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO`): el nombre
+                    # que cierra con punto justo bajo su rótulo ('Capítulo I' /
+                    # 'De la Integración e Instalación del Ayuntamiento.').
+                    or (lee(Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO) and s.endswith(".")
+                        and not s.endswith("..") and nombre_suelto(s[:-1])
+                        and not re.search(r"[.;:]\s", s)
+                        and _es_encabezado(next((lineas[k].strip() for k in range(j - 1, i, -1)
+                                                 if lineas[k].strip()), "")))):
                 return False
             # Encabezados, notas y nombres entre corchetes no cuentan: un bloque
             # Libro/Título/Capítulo con sus notas de reforma e invalidez puede
