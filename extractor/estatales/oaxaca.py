@@ -181,3 +181,15 @@ PERFIL = ESTATAL_BASE.con(Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
                           pre_texto=(_nota_en_un_renglon,),
                           pre_paginas=(_sin_pie_de_decreto,))
+
+# Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
+# de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia
+# las da de alta tras su revisión completa.
+_A_LEYES = {
+    "oaxaca/codigo-familiar",
+    "oaxaca/ley-de-hacienda-municipal",
+    "oaxaca/ley-de-instituciones-y-procedimientos-electorales",
+    "oaxaca/ley-de-ordenamiento-territorial-y-desarrollo-urbano",
+}
+LEYES = list(LEYES) + [d for d, _ in FUERA if d.clave in _A_LEYES]
+FUERA = [(d, m) for d, m in FUERA if d.clave not in _A_LEYES]
