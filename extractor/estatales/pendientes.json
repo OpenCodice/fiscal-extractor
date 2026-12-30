@@ -108,8 +108,9 @@
     {
       "estado": "oaxaca",
       "situacion": "pendiente",
-      "intentos": 0,
-      "pista": "La constitución del estado se descarga de https://www.congresooaxaca.gob.mx/legislaciones/legislacion_estatal.html."
+      "intentos": 1,
+      "pista": "La constitución del estado se descarga de https://www.congresooaxaca.gob.mx/legislaciones/legislacion_estatal.html.",
+      "ultimo_intento": "2026-12-30"
     },
     {
       "estado": "chihuahua",
