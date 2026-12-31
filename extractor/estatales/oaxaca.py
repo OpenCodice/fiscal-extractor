@@ -325,6 +325,14 @@ _PARTE_CON_PUNTO_RE = re.compile(
     r"D[ÉE]CIMA|[ÚU]NICA)[ \t]+PARTE)\.[ \t]*")
 
 
+# La Parte en caja normal con punto bajo el nombre de su Libro ('LIBRO CUARTO' /
+# 'DE LAS OBLIGACIONES' / 'Parte Primera.' / 'De las obligaciones en general',
+# Código Civil): el renglón de arriba no cierra con punto (es el nombre del
+# Libro, en mayúsculas), y con el punto la Parte quedaba como último párrafo
+# del artículo anterior. Solo tras un renglón todo en mayúsculas.
+_PARTE_TC_CON_PUNTO_RE = re.compile(rf"([ \t]*Parte[ \t]+{_ORDINAL_ROTULO})\.[ \t]*")
+
+
 def _rotulo_sin_punto(texto: str) -> str:
     lineas = texto.split("\n")
     previa = ""
@@ -334,6 +342,8 @@ def _rotulo_sin_punto(texto: str) -> str:
             continue
         m = _ROTULO_CON_PUNTO_RE.fullmatch(ln) or _PARTE_CON_PUNTO_RE.fullmatch(ln)
         if m and (not previa or previa.endswith((".", ")", ":", ";"))):
+            lineas[k] = m.group(1)
+        elif (m := _PARTE_TC_CON_PUNTO_RE.fullmatch(ln)) and previa.isupper() and previa[-1:].isalpha():
             lineas[k] = m.group(1)
         previa = s
     return "\n".join(lineas)

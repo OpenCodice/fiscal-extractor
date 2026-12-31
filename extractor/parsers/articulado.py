@@ -2906,6 +2906,19 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                     and nombre_suelto(m_derogado.group(1)) and nota_y_articulo(i)):
                 pendiente = (nivel, encabezado, [stripped])
                 continue
+            # Oaxaca (`Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO`): el último renglón
+            # del nombre derogado que envuelve ('CAPITULO V' / 'De la tutela
+            # legítima de los menores abandonados' / 'y de los acogidos por
+            # alguna persona, o depositados' / 'en establecimientos de
+            # beneficencia. Se deroga.'), con su nota o el artículo debajo.
+            if (lee(Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO) and partes
+                    and len(partes) < MAX_LINEAS_NOMBRE
+                    and not partes[-1].endswith((".", ";", ":"))
+                    and (m_derogado := _NOMBRE_DEROGADO_RE.fullmatch(stripped)) is not None
+                    and nombre_suelto(m_derogado.group(1), continuacion=True)
+                    and (nota_y_articulo(i) or siguiente_abre(i))):
+                pendiente = (nivel, encabezado, partes + [stripped])
+                continue
             # Puebla (`Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO`): el encabezado derogado
             # lleva por nombre 'Sección derogada', sin fecha ('SECCIÓN QUINTA473' /
             # 'Sección derogada' / su nota al pie / 'Artículo 3318'), que tiene
