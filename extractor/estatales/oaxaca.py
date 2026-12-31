@@ -270,6 +270,32 @@ def _seccion_con_nombre(texto: str) -> str:
     return _SECCION_CON_NOMBRE_RE.sub(r"\1\n", texto)
 
 
+# El cero del número escrito con la letra O ('ARTÍCULO 8O BIS.- El Centro Público
+# de Mecanismos Alternativos…', justo después del 'ARTÍCULO 80.-', Ley Orgánica
+# del Tribunal de Justicia Administrativa): sin leerlo como 80 Bis, el artículo y
+# el encabezado del capítulo que lo precede quedaban dentro del 80. Solo cuando
+# el último artículo rotulado es ese mismo número con su cero: si no, la 'O' puede
+# ser el ordinal ('ARTÍCULO 1O BIS').
+_ROTULO_DE_ARTICULO_RE = re.compile(
+    r"^[ \t]*(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+(\d+)(?:[ \t]*[°ºo])?[ \t]*(?:\.-|[ \t]+(?:BIS|Bis))")
+_CERO_COMO_O_RE = re.compile(
+    r"^([ \t]*(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+)(\d+)O(?=[ \t]+(?:BIS|Bis|TER|Ter)[ \t]*\.-)")
+
+
+def _cero_como_o(texto: str) -> str:
+    lineas = texto.split("\n")
+    ultimo = None
+    for k, ln in enumerate(lineas):
+        m = _CERO_COMO_O_RE.match(ln)
+        if m and ultimo == m.group(2) + "0":
+            lineas[k] = m.group(1) + m.group(2) + "0" + ln[m.end():]
+            continue
+        r = _ROTULO_DE_ARTICULO_RE.match(ln)
+        if r:
+            ultimo = r.group(1)
+    return "\n".join(lineas)
+
+
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
     return ley("oaxaca", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=_RUTA + prefijo, orden="unico", notas=NOTAS,
@@ -337,7 +363,7 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.ORDINAL_UNDECIMO_O_UNICO,
                           pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_abreviado,
                                      _cita_de_encabezado, _se_deroga_partido,
-                                     _rotulo_sin_punto, _seccion_con_nombre),
+                                     _rotulo_sin_punto, _seccion_con_nombre, _cero_como_o),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
