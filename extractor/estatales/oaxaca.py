@@ -196,6 +196,32 @@ _LETRA_TRAS_ORDINAL_RE = re.compile(
 _COMA_DEL_ROTULO_RE = re.compile(r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO)[ \t]+\d+)\.,-(?=[ \t])")
 
 
+# El rótulo con una errata en la palabra ('ARTÍCUILO 98 Bis.- La pretensión
+# punitiva…', Código Penal) o con una raya entre espacios en vez del guion
+# ('ARTÍCULO 232 Bis A. – Comete el delito…'): sin leerlo, el artículo quedaba
+# dentro del anterior. Solo al inicio de renglón, con número.
+_ARTICUILO_RE = re.compile(r"(?m)^([ \t]*)ART[ÍI]CUILO(?=[ \t]+\d)")
+_RAYA_DEL_ROTULO_RE = re.compile(
+    r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO)[ \t]+\d+"
+    r"(?:[ \t]+(?:Bis|BIS|Ter|TER|Qu[aá]ter|QU[AÁ]TER))?(?:[ \t]+[A-Z])?)\.[ \t]+[–—][ \t]+(?=\S)")
+
+
+def _rotulo_con_errata(texto: str) -> str:
+    texto = _ARTICUILO_RE.sub(r"\1ARTÍCULO", texto)
+    return _RAYA_DEL_ROTULO_RE.sub(r"\1.- ", texto)
+
+
+# El punto que cierra una nota entre paréntesis ('…de fecha 25 de octubre del
+# 2025).', Ley Orgánica Municipal, 43 y 68): al poner la nota en su renglón
+# (`notas_en_linea`), el punto quedaba solo en el siguiente y se perdía. Vuelve
+# al final de su nota.
+_PUNTO_TRAS_NOTA_RE = re.compile(r"(?m)^([ \t]*\([^\n]*\))[ \t]*\n[ \t]*\.[ \t]*$")
+
+
+def _punto_tras_nota(paginas: list[str]) -> list[str]:
+    return [_PUNTO_TRAS_NOTA_RE.sub(r"\1.", t) for t in paginas]
+
+
 def _rotulo_abreviado(texto: str) -> str:
     texto = _ROTULO_ART_ABREVIADO_RE.sub(r"\g<1>Artículo ", texto)
     texto = _COMA_DEL_ROTULO_RE.sub(r"\1.-", texto)
@@ -365,10 +391,15 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.FRACCION_DEROGADA_SIN_PUNTO,
                           Rasgo.SANGRIA_COLGANTE_DE_FRACCION,
                           Rasgo.SIGLA_ENTRE_PARENTESIS_SE_UBICA,
-                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_abreviado,
+                          Rasgo.NOTA_DE_ENCABEZADO_CON_NOMBRE,
+                          Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
+                          Rasgo.FRACCION_GUION_TRAS_CIERRE,
+                          Rasgo.GUION_COMO_PUNTO_FINAL,
+                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_con_errata,
+                                     _rotulo_abreviado,
                                      _cita_de_encabezado, _se_deroga_partido,
                                      _rotulo_sin_punto, _seccion_con_nombre, _cero_como_o),
-                          pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
+                          pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio, _punto_tras_nota))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
 # de FUERA ya quedan con build y auditar limpios sobre su PDF; la vigilancia

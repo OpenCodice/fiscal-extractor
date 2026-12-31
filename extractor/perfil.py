@@ -297,6 +297,26 @@ class Rasgo(Enum):
     # ubica en la geometría como cualquier renglón, y el espacio de párrafo que
     # la sigue separa las filas de la tarifa.
     SIGLA_ENTRE_PARENTESIS_SE_UBICA = "sigla-entre-parentesis-se-ubica"
+    # Oaxaca: la nota de un encabezado con su nombre que el PDF pone al final
+    # del último artículo de ese encabezado, justo antes del bloque de
+    # encabezado siguiente ('(Sección Séptima adicionada mediante Decreto
+    # Número 1236, …)' / 'LIBRO SEGUNDO.', Código Penal, 136 Bis), o entre
+    # sus notas de reforma ('Capítulo IV Bis adicionado mediante Decreto Núm.
+    # 704, …' / 'Artículo reformado mediante Decreto …', Ley Orgánica
+    # Municipal, 126 Unvicies): anota la estructura, no el artículo.
+    NOTA_DE_ENCABEZADO_CON_NOMBRE = "nota-de-encabezado-con-nombre"
+    # Oaxaca: la fracción que cierra con ';' o '; y' y llega al margen, seguida
+    # de la numeral con guion de la siguiente ('…de carácter municipal; y' /
+    # 'IV.- Colaborar en las actividades…', Ley Orgánica Municipal, 27): es
+    # otra fracción, como con 'IV. ' (la numeral 'no cabe' solo en apariencia).
+    FRACCION_GUION_TRAS_CIERRE = "fraccion-guion-tras-cierre"
+    # Oaxaca: el renglón que cierra su párrafo con un guion en vez del punto
+    # ('…autorizar, controlar y vigilar la utilización del suelo en sus
+    # jurisdicciones territoriales-' / 'En los municipios que se rigen por sus
+    # propios sistemas normativos…', Ley Orgánica Municipal, 43): acaba muy
+    # antes del margen, con más espacio que entre renglones (sin llegar al de
+    # un párrafo) y el siguiente abre en mayúscula. Abre otro párrafo.
+    GUION_COMO_PUNTO_FINAL = "guion-como-punto-final"
 
 
 @dataclass(frozen=True)

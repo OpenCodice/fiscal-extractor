@@ -101,13 +101,13 @@ _ORACION_RE = re.compile(r"\b(?:se|es|son|que|no|\w+rán?|\w+rían?)\b", re.IGNO
 # '152 Quinques', '1081 SEPTENDECIES', '1081 VIDECIES' del Código Civil de Veracruz;
 # '223 Septiedecies', '223 Vicies', '223 Unvicies', '223 Duovicies' de la Ley
 # Orgánica Municipal de Puebla; '664 Quinquedecies' del Código de Procedimientos
-# Civiles de Oaxaca).
+# Civiles de Oaxaca; '126 TERVICIES' de la Ley Orgánica Municipal de Oaxaca).
 # Es otra regex para no cambiar la lectura de las leyes federales. El paréntesis
 # que sigue al rótulo ('Artículo 58 (Derogado)') es del texto.
 ORDINALES_ESTATAL = (ORDINALES + "|Quinquedecies|Quitus|Quintos|Sextus|Sexties|S[ée]ptimus|Octavus|"
                      "Undecies|Undiecies|Duodecies|Terdecies|Quaterdecies|Quindecies|Sexdecies|Cuarter|"
                      "Cuaterdecies|Cuater|Sexiesdecies|Septedecies|Septendecies|Octodecies|Quinques|"
-                     "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Vicies|"
+                     "Videcies|Septendecim|Septiedecies|Unvicies|Duovicies|Tervicies|Vicies|"
                      # Ley de Salud de Chiapas: del 117 Quattuor al 117 Quadraginta Octo
                      # (y su errata 'Qaudraginta') y del 125 Quattour al 125 Triginta Duo
                      # (las unidades tras 'Viginti', 'Triginta' y 'Quadraginta' son el numeral).
@@ -896,6 +896,9 @@ _INTERLINEADO_PARRAFO = 1.5    # × el interlineado: espacio entre párrafos
 # ('…a través de la Dirección' / 'General del Registro Civil.') y se decide
 # como siempre, por el texto.
 _CIERRA_RE = re.compile(r"(?:[.:;)]|[;,]\s+[yoeu])$")
+# Oaxaca (`Rasgo.GUION_COMO_PUNTO_FINAL`): una palabra entera seguida de un
+# guion en vez del punto final ('…jurisdicciones territoriales-').
+_GUION_COMO_PUNTO_RE = re.compile(r"\s[a-záéíóúüñ]{4,}-$")
 _ACABA_EN_PARTICULA_RE = re.compile(r"\b(?:de|del|la|las|el|los|lo|al|en|con|por|para|un|una|su|sus|que|sobre)$")
 _ACABA_EN_CONJUNCION_RE = re.compile(r"\b[ou]$")
 _FRACCION_ROMANA_RE = re.compile(r"^[IVX]{1,5}\.\s+[A-ZÁÉÍÓÚÑ]")
@@ -1212,6 +1215,16 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
                         and not re.match(r"[a-zñ]{1,4}[.)]\s", rb["texto"])):
                     return False
                 return True
+            # Oaxaca (`Rasgo.GUION_COMO_PUNTO_FINAL`): '…en sus jurisdicciones
+            # territoriales-' / 'En los municipios que se rigen…', con más espacio
+            # que entre renglones y el renglón muy antes del margen.
+            if (lee(Rasgo.GUION_COMO_PUNTO_FINAL)
+                    and _INTERLINEADO_NORMAL * paso < salto < _INTERLINEADO_PARRAFO * paso
+                    and _GUION_COMO_PUNTO_RE.search(ra["texto"])
+                    and ra.get("margen") and ra.get("x0") is not None
+                    and ra["x1"] - ra["x0"] < 0.75 * (ra["margen"] - ra["x0"])
+                    and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]*\s+[a-záéíóúüñ]", rb["texto"])):
+                return True
             if salto <= 0 or salto > _INTERLINEADO_NORMAL * paso:
                 return None
             # Yucatán (`Rasgo.PARRAFO_SOLO_CON_ESPACIO`): un párrafo nuevo deja
@@ -1244,6 +1257,12 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # de la numeral romana de la siguiente ('…fracción VII; y' / 'VI. De…'):
         # la numeral es corta y 'no cabe' solo en apariencia; es otra fracción.
         if _FIN_DE_FRACCION_RE.search(ra["texto"]) and _FRACCION_ROMANA_RE.match(rb["texto"]):
+            return True
+        # Oaxaca (`Rasgo.FRACCION_GUION_TRAS_CIERRE`): lo mismo con la numeral
+        # con guion ('…para reglamentos o normas de carácter municipal; y' /
+        # 'IV.- Colaborar en las actividades…', Ley Orgánica Municipal, 27).
+        if (lee(Rasgo.FRACCION_GUION_TRAS_CIERRE) and _FIN_DE_FRACCION_RE.search(ra["texto"])
+                and _FRACCION_GUION_RE.match(rb["texto"])):
             return True
         # Oaxaca (`Rasgo.FRACCION_DEROGADA_SIN_PUNTO`): 'XXIII. DEROGADA' / 'La
         # dirección de contraloría interna contará…'.
@@ -2078,6 +2097,41 @@ _NOTA_ENCABEZADO_RE = re.compile(
     r"(?:adicionad|reformad|derogad|reubicad|recorrid|aclarad)[oa]s?\b", re.IGNORECASE)
 
 
+# Oaxaca (`Rasgo.NOTA_DE_ENCABEZADO_CON_NOMBRE`): la nota de un encabezado
+# nombrado ('(Sección Séptima adicionada mediante Decreto …', 'Capítulo IV Bis
+# adicionado mediante Decreto Núm. 704, …'). Solo con el rótulo, su nombre y lo
+# que hizo el decreto, y 'mediante decreto' después.
+_NOTA_ENCABEZADO_CON_NOMBRE_RE = re.compile(
+    r"\(?(?:Cap[íi]tulo|T[íi]tulo|Secci[óo]n|Libro)"
+    r"(?:\s+(?:[IVXLC]+|Bis|Ter|[ÚU]nic[oa]|Primer[oa]?|Segund[oa]|Tercer[oa]?|Cuart[oa]|Quint[oa]|"
+    r"Sext[oa]|S[ée]ptim[oa]|Octav[oa]|Noven[oa]|D[ée]cim[oa]|Und[ée]cim[oa]|Duod[ée]cim[oa])){0,3}"
+    r"\s+(?:adicionad|reformad|derogad)[oa]s?\s+mediante\s+(?:el\s+)?(?i:decreto)\b")
+
+
+def _sin_nota_de_encabezado_con_nombre(lineas: list[str], notas: re.Pattern) -> list[str]:
+    """Quita del final del artículo, entre las notas con que cierra, las de un
+    encabezado nombrado. La última, con o sin paréntesis; una que va entre otras
+    notas, solo sin paréntesis ('Capítulo IV Bis adicionado …'): así empieza
+    como un encabezado, que es lo único que puede quedar entre dos párrafos."""
+    cola = len(lineas)
+    while cola > 1 and (not lineas[cola - 1].strip() or notas.match(lineas[cola - 1].strip())):
+        cola -= 1
+    if cola == len(lineas):
+        return lineas
+    salida = lineas[:cola]
+    restantes = lineas[cola:]
+    for k, ln in enumerate(restantes):
+        s = ln.strip()
+        if s and _NOTA_ENCABEZADO_CON_NOMBRE_RE.match(s):
+            ultima = not any(x.strip() for x in restantes[k + 1:])
+            if ultima or not s.startswith("("):
+                continue
+        salida.append(ln)
+    while len(salida) > 1 and not salida[-1].strip():
+        salida.pop()
+    return salida
+
+
 def _nota_abierta(nota: str) -> bool:
     """¿La nota sigue en el renglón siguiente? Si no cerró su paréntesis o, la
     nota del editor ('N. DE E. EN RELACIÓN CON …', sin paréntesis), si no cerró
@@ -2587,6 +2641,8 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                 lineas_a.pop()
                 while len(lineas_a) > 1 and not lineas_a[-1].strip():
                     lineas_a.pop()
+            if lee(Rasgo.NOTA_DE_ENCABEZADO_CON_NOMBRE):
+                lineas_a = _sin_nota_de_encabezado_con_nombre(lineas_a, notas)
             actual.cuerpo = "\n".join(lineas_a) + "\n"
 
     def es_nota_bloque(s: str) -> bool:
