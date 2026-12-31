@@ -280,6 +280,15 @@ class Rasgo(Enum):
     # 'Artículo 1184.- Se deroga.', Código Civil): es estructura, no texto del
     # artículo anterior.
     NOMBRE_DEROGADO_BAJO_SU_ROTULO = "nombre-derogado-bajo-su-rotulo"
+    # Oaxaca: el nombre en caja normal de un Capítulo en MAYÚSCULAS que lleva
+    # comas y cierra con punto, justo bajo su rótulo y con el artículo (o la
+    # nota del capítulo y el artículo) debajo ('CAPITULO II.' / 'Conspiración,
+    # sedición y otros desórdenes públicos.' / 'ARTÍCULO 146.-', Código Penal),
+    # también si envuelve tras la coma en un renglón en minúscula
+    # ('Inhabilitación, destitución o suspensión de cargos,' / 'empleos públicos
+    # o ejercicio de profesiones o actividades técnicas.'): es estructura, no el
+    # último párrafo del artículo anterior.
+    NOMBRE_CON_COMAS_BAJO_SU_ROTULO = "nombre-con-comas-bajo-su-rotulo"
     # Oaxaca: la fracción derogada que es solo su numeral y la marca, sin punto
     # ('XXIII. DEROGADA', al pie de la página), seguida de un renglón que abre
     # en mayúscula ('La dirección de contraloría interna contará…', Ley

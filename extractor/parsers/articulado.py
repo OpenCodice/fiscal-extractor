@@ -3033,6 +3033,29 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                                                        solo_estructura=True)))):
                 pendiente = (nivel, encabezado, [stripped])
                 continue
+            # Oaxaca (`Rasgo.NOMBRE_CON_COMAS_BAJO_SU_ROTULO`): 'CAPITULO II' /
+            # 'Conspiración, sedición y otros desórdenes públicos.' / artículo, o
+            # el nombre que envuelve tras la coma en un renglón en minúscula.
+            # El que envuelve en varios renglones ('TITULO SEXTO.' / 'Delitos
+            # contra la dignidad … de las personas' / 'menores de edad o de quienes
+            # no tienen la capacidad' / 'para comprender el significado del
+            # hecho.') puede tener debajo el rótulo de su primer capítulo.
+            if (lee(Rasgo.NOMBRE_CON_COMAS_BAJO_SU_ROTULO) and estricto
+                    and ((not partes and "," in stripped)
+                         or (partes and len(partes) < MAX_LINEAS_NOMBRE
+                             and not partes[-1].endswith((".", ";", ":"))
+                             and not partes[-1].isupper() and stripped[:1].islower()))
+                    and stripped.endswith(".") and not stripped.endswith("..")
+                    and len(stripped) <= 120 and not re.search(r"[.;:]\s", stripped)
+                    and not es_nota_bloque(stripped) and not ART.match(stripped)
+                    and nombre_suelto(stripped[:-1], continuacion=bool(partes))
+                    and (siguiente_abre(i) or nota_y_articulo(i)
+                         or (partes and _es_encabezado(
+                             next((x.strip() for x in lineas[i + 1:] if x.strip()), ""))
+                             and desemboca_en_articulo(i, MAX_LINEAS_ENCABEZADO,
+                                                       solo_estructura=True)))):
+                pendiente = (nivel, encabezado, [*partes, stripped])
+                continue
             pendiente = None
             nombre = " ".join(partes)
             # 'TÍTULO IV. DE LAS PERSONAS FÍSICAS'; sin nombre: solo número.

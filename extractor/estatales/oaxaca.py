@@ -197,10 +197,10 @@ _COMA_DEL_ROTULO_RE = re.compile(r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO)[
 
 
 # El rótulo con una errata en la palabra ('ARTÍCUILO 98 Bis.- La pretensión
-# punitiva…', Código Penal) o con una raya entre espacios en vez del guion
+# punitiva…', 'ARTÍCIULO 193 TER.- Además de las penas…', Código Penal) o con una raya entre espacios en vez del guion
 # ('ARTÍCULO 232 Bis A. – Comete el delito…'): sin leerlo, el artículo quedaba
 # dentro del anterior. Solo al inicio de renglón, con número.
-_ARTICUILO_RE = re.compile(r"(?m)^([ \t]*)ART[ÍI]CUILO(?=[ \t]+\d)")
+_ARTICUILO_RE = re.compile(r"(?m)^([ \t]*)ART[ÍI]C(?:UI|IU)LO(?=[ \t]+\d)")
 _RAYA_DEL_ROTULO_RE = re.compile(
     r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO)[ \t]+\d+"
     r"(?:[ \t]+(?:Bis|BIS|Ter|TER|Qu[aá]ter|QU[AÁ]TER))?(?:[ \t]+[A-Z])?)\.[ \t]+[–—][ \t]+(?=\S)")
@@ -268,6 +268,16 @@ _ROTULO_CON_PUNTO_RE = re.compile(
     r"(?:[ \t]+(?:BIS|Bis))?)\.[ \t]*")
 
 
+# La Parte con el ordinal delante y punto ('TITULO TERCERO.' / 'DE LA
+# INSTRUCCION.' / 'PRIMERA PARTE.' / 'CAPITULO I', Código de Procedimientos
+# Penales): con el punto no se leía como estructura y quedaba, con el nombre que
+# la sigue ('TERCERA PARTE.' / 'LA ACCION CIVIL.'), al final del artículo
+# anterior. Solo en mayúsculas.
+_PARTE_CON_PUNTO_RE = re.compile(
+    r"([ \t]*(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA|"
+    r"D[ÉE]CIMA|[ÚU]NICA)[ \t]+PARTE)\.[ \t]*")
+
+
 def _rotulo_sin_punto(texto: str) -> str:
     lineas = texto.split("\n")
     previa = ""
@@ -275,7 +285,7 @@ def _rotulo_sin_punto(texto: str) -> str:
         s = ln.strip()
         if not s:
             continue
-        m = _ROTULO_CON_PUNTO_RE.fullmatch(ln)
+        m = _ROTULO_CON_PUNTO_RE.fullmatch(ln) or _PARTE_CON_PUNTO_RE.fullmatch(ln)
         if m and (not previa or previa.endswith((".", ")", ":", ";"))):
             lineas[k] = m.group(1)
         previa = s
@@ -294,6 +304,27 @@ _SECCION_CON_NOMBRE_RE = re.compile(
 
 def _seccion_con_nombre(texto: str) -> str:
     return _SECCION_CON_NOMBRE_RE.sub(r"\1\n", texto)
+
+
+# La sección con su número y su nombre en un renglón ('Sección V. Comisión de
+# Admisión de Directores Responsables de Obra en el Estado de Oaxaca', Ley de
+# Ordenamiento Territorial): las demás ('Sección IV. Disposiciones generales')
+# se leen como el rótulo que antecede al artículo, pero esta pasa del largo de
+# un rótulo y quedaba como último párrafo del artículo anterior. Es el rótulo y,
+# en el renglón siguiente, su nombre. Solo la que pasa de ese largo, tras un
+# renglón que cierra con punto y con el artículo justo debajo.
+_SECCION_LARGA_RE = re.compile(
+    r"(?m)(?<=\.\n)([ \t]*Secci[óo]n[ \t]+[IVXLC]+)\.[ \t]+"
+    r"([A-ZÁÉÍÓÚÑ][^\n.;:]{60,150})[ \t]*\n(?=[ \t]*(?:ARTÍCULO|Artículo)[ \t]+\d)")
+_LARGO_ROTULO = 80
+
+
+def _seccion_larga(texto: str) -> str:
+    def partir(m: re.Match) -> str:
+        if len(m.group(0).strip()) <= _LARGO_ROTULO:
+            return m.group(0)
+        return f"{m.group(1)}\n{m.group(2).rstrip()}\n"
+    return _SECCION_LARGA_RE.sub(partir, texto)
 
 
 # El cero del número escrito con la letra O ('ARTÍCULO 8O BIS.- El Centro Público
@@ -386,6 +417,7 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
                           Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO,
+                          Rasgo.NOMBRE_CON_COMAS_BAJO_SU_ROTULO,
                           Rasgo.ORDINAL_UNDECIMO_O_UNICO,
                           Rasgo.FRACCION_TRAS_COMA_Y,
                           Rasgo.FRACCION_DEROGADA_SIN_PUNTO,
@@ -398,7 +430,8 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_con_errata,
                                      _rotulo_abreviado,
                                      _cita_de_encabezado, _se_deroga_partido,
-                                     _rotulo_sin_punto, _seccion_con_nombre, _cero_como_o),
+                                     _rotulo_sin_punto, _seccion_con_nombre, _seccion_larga,
+                                     _cero_como_o),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio, _punto_tras_nota))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
