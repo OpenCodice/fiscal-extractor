@@ -280,6 +280,23 @@ class Rasgo(Enum):
     # 'Artículo 1184.- Se deroga.', Código Civil): es estructura, no texto del
     # artículo anterior.
     NOMBRE_DEROGADO_BAJO_SU_ROTULO = "nombre-derogado-bajo-su-rotulo"
+    # Oaxaca: la fracción derogada que es solo su numeral y la marca, sin punto
+    # ('XXIII. DEROGADA', al pie de la página), seguida de un renglón que abre
+    # en mayúscula ('La dirección de contraloría interna contará…', Ley
+    # Orgánica del Poder Judicial, 77): cierra su párrafo, como si llevara punto.
+    FRACCION_DEROGADA_SIN_PUNTO = "fraccion-derogada-sin-punto"
+    # Oaxaca: el renglón con la sangría colgante de una fracción ('I. Seis
+    # días, … del dictamen realizado.' / '      Cuando el contador público
+    # registrado tenga su domicilio…', Código Fiscal, 156), con el interlineado
+    # normal y tras un renglón que llegó al margen: sigue en la fracción, aunque
+    # la anterior cierre la oración. Sin el espacio de un párrafo no abre otro.
+    SANGRIA_COLGANTE_DE_FRACCION = "sangria-colgante-de-fraccion"
+    # Oaxaca: una sigla sola entre paréntesis en su renglón ('Habitacional
+    # residencial. 0.15 del valor diario de la Unidad de Medida y Actualización'
+    # / '(UMA)', Ley de Hacienda Municipal, 36) no es una nota de reforma: se
+    # ubica en la geometría como cualquier renglón, y el espacio de párrafo que
+    # la sigue separa las filas de la tarifa.
+    SIGLA_ENTRE_PARENTESIS_SE_UBICA = "sigla-entre-parentesis-se-ubica"
 
 
 @dataclass(frozen=True)

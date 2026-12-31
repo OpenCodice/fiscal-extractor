@@ -972,6 +972,8 @@ def _renglon_de_lista_en_columnas(texto: str) -> bool:
 _ABRE_ESTRUCTURA_RE = re.compile(
     r"(?i:art[íi]culo|transitorios?|cap[íi]tulo|t[íi]tulo|secci[óo]n|libro|nota)\b")
 _FRACCION_ENTRE_CORCHETES_RE = re.compile(r"^\[[IVXL]{1,6}\.-?\s*[A-ZÁÉÍÓÚÑ]")
+_FRACCION_DEROGADA_SIN_PUNTO_RE = re.compile(r"[IVXL]{1,6}\.\s*(?:DEROGAD[OA]|Derogad[oa])")
+_SIGLA_ENTRE_PARENTESIS_RE = re.compile(r"\([A-ZÁÉÍÓÚÑ]{2,8}\)")
 _ABRE_PARRAFO_RE = re.compile(r"^(?:[^a-záéíóúüñ]|[a-zñ]{1,4}[.)]\s)")   # o un inciso: 'd. ', 'ii) '
 
 
@@ -1118,7 +1120,9 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         sigue_en_renglon = False
         # Una nota entre paréntesis se repite idéntica por todo el texto: ubicarla
         # arrastraría la búsqueda hasta otra copia más adelante.
-        if s and not (s.startswith("(") and s.endswith(")")):
+        if s and (not (s.startswith("(") and s.endswith(")"))
+                  # Oaxaca (`Rasgo.SIGLA_ENTRE_PARENTESIS_SE_UBICA`): '(UMA)'.
+                  or (lee(Rasgo.SIGLA_ENTRE_PARENTESIS_SE_UBICA) and _SIGLA_ENTRE_PARENTESIS_RE.fullmatch(s))):
             clave_s = _clave_renglon(s)
             for m in range(j, min(j + 8, len(crudos))):
                 crudo = crudos[m][2]["texto"]
@@ -1241,6 +1245,11 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
         # la numeral es corta y 'no cabe' solo en apariencia; es otra fracción.
         if _FIN_DE_FRACCION_RE.search(ra["texto"]) and _FRACCION_ROMANA_RE.match(rb["texto"]):
             return True
+        # Oaxaca (`Rasgo.FRACCION_DEROGADA_SIN_PUNTO`): 'XXIII. DEROGADA' / 'La
+        # dirección de contraloría interna contará…'.
+        if (lee(Rasgo.FRACCION_DEROGADA_SIN_PUNTO) and _FRACCION_DEROGADA_SIN_PUNTO_RE.fullmatch(ra["texto"])
+                and re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúüñ]*\s", rb["texto"])):
+            return True
         # Yucatán (`Rasgo.FRACCION_TRAS_CONJUNCION_CON_COMA`): la fracción cierra
         # también con '; o,' ('…del artículo 81 de esta ley; o,' / 'II.- Declare
         # que…'), y la numeral siguiente 'no cabe' solo en apariencia.
@@ -1342,7 +1351,12 @@ def cortes_geometricos(paginas: list[list[dict]], texto: str,
             # hilo: antes de él ya se decidía así.)
             if ((resincronizados and min(a, b) >= min(resincronizados))
                     and ra.get("x0") is not None and rb.get("x0") is not None
-                    and rb["x0"] - ra["x0"] >= _SANGRIA_PARRAFO and _CIERRA_RE.search(ra["texto"])):
+                    and rb["x0"] - ra["x0"] >= _SANGRIA_PARRAFO and _CIERRA_RE.search(ra["texto"])
+                    # Oaxaca (`Rasgo.SANGRIA_COLGANTE_DE_FRACCION`): 'I. Seis
+                    # días, … realizado.' / '      Cuando el contador…', en la
+                    # misma página y con el interlineado normal.
+                    and not (lee(Rasgo.SANGRIA_COLGANTE_DE_FRACCION) and pa == pb
+                             and _FRACCION_O_INCISO_RE.match(ra["texto"]))):
                 return None
             return False
         if _CIERRA_RE.search(ra["texto"]) and _ABRE_PARRAFO_RE.match(rb["texto"]):
