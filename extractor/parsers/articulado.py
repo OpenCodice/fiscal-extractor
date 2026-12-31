@@ -1660,6 +1660,12 @@ _ENCABEZADO_VIGESIMO_RE = re.compile(
     rf"(?:\s+{_ORDINAL_TC})?{_BIS_TC}"
     rf"|(T[ÍI]TULO|CAP[ÍI]TULO|SECCI[ÓO]N)\s+(?:VIG[ÉE]SIM[OA]|TRIG[ÉE]SIM[OA])"
     rf"(?:\s+(?:{_ORDINAL_MAY}))?(?:\s+(?:BIS|TER))?")
+# `Rasgo.ORDINAL_UNDECIMO_O_UNICO`: 'CAPÍTULO UNDÉCIMO', 'Título Duodécimo',
+# 'Título Único' y el ordinal en minúscula ('Título primero', bajo 'LIBRO OCTAVO').
+_ENCABEZADO_UNDECIMO_RE = re.compile(
+    rf"(T[íi]tulo|Cap[íi]tulo|Secci[óo]n)\s+(?:Und[ée]cim[oa]|Duod[ée]cim[oa]|[ÚU]nic[oa]"
+    rf"|(?-i:{_ORDINAL_TC.lower()})){_BIS_TC}"
+    r"|(T[ÍI]TULO|CAP[ÍI]TULO|SECCI[ÓO]N)\s+(?:UND[ÉE]CIM[OA]|DUOD[ÉE]CIM[OA])(?:\s+(?:BIS|TER))?")
 _NIVEL_DE_PALABRA = {"TÍT": "titulo", "TIT": "titulo", "CAP": "capitulo", "SEC": "seccion"}
 
 CAPITULO_ESTATAL_RE = re.compile(r"^C[AÁ]P" + CAPITULO_RE.pattern[4:]
@@ -2761,6 +2767,10 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             return "epigrafe"
         if lee(Rasgo.ORDINAL_VIGESIMO):
             m = _ENCABEZADO_VIGESIMO_RE.fullmatch(s)
+            if m:
+                return _NIVEL_DE_PALABRA[(m.group(1) or m.group(2))[:3].upper()]
+        if lee(Rasgo.ORDINAL_UNDECIMO_O_UNICO):
+            m = _ENCABEZADO_UNDECIMO_RE.fullmatch(s)
             if m:
                 return _NIVEL_DE_PALABRA[(m.group(1) or m.group(2))[:3].upper()]
         return None

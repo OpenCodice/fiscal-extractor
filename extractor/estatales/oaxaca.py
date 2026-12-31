@@ -134,7 +134,9 @@ def _sin_pie_de_decreto(paginas: list[str]) -> list[str]:
 # ('www.congresooaxaca.gob.mx 101', Código de Procedimientos Civiles). Sin
 # quitarlo quedaba a media oración del artículo que cruza el salto de página
 # ('…ampliará el plazo' / 'www.congresooaxaca.gob.mx 101 del emplazamiento…').
-_PIE_DE_SITIO_RE = re.compile(r"www\.congresooaxaca\.gob\.mx\s+(\d+)")
+# Otros le suman el correo del Congreso ('www.congresooaxaca.gob.mx 34
+# ciilceo@congresooaxaca.gob.mx', Ley de Hacienda Municipal).
+_PIE_DE_SITIO_RE = re.compile(r"www\.congresooaxaca\.gob\.mx\s+(\d+)(?:\s+[\w.]+@congresooaxaca\.gob\.mx)?")
 
 
 def _sin_pie_de_sitio(paginas: list[str]) -> list[str]:
@@ -223,6 +225,51 @@ def _se_deroga_partido(texto: str) -> str:
     return _SE_DEROGA_PARTIDO_RE.sub(r"\1 \2", texto)
 
 
+# El rótulo de un encabezado que cierra con punto ('LIBRO SEGUNDO.' /
+# 'DEL TRIBUNAL SUPERIOR DE JUSTICIA DEL ESTADO.' / 'Título Primero.' / …,
+# 'Capítulo I.', Ley Orgánica del Poder Judicial): con el punto, 'LIBRO …' no
+# se leía como encabezado y el bloque entero quedaba al final del artículo
+# anterior, y 'Capítulo I.' bajo el nombre de su Título no contaba como
+# estructura. Sin el punto es el mismo rótulo. Solo el rótulo solo en su
+# renglón y tras un renglón que cierra (punto, nota, dos puntos): no la cita
+# que el renglón de arriba deja caer ('…de este' / 'Libro Primero.').
+_ORDINAL_ROTULO = (r"(?i:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|"
+                   r"s[ée]ptim[oa]|octav[oa]|noven[oa]|d[ée]cim[oa]|und[ée]cim[oa]|"
+                   r"duod[ée]cim[oa]|vig[ée]sim[oa]|[úu]nic[oa])")
+_ROTULO_CON_PUNTO_RE = re.compile(
+    r"([ \t]*(?:LIBRO|Libro|T[ÍI]TULO|T[íi]tulo|CAP[ÍI]TULO|Cap[íi]tulo|SECCI[ÓO]N|Secci[óo]n)[ \t]+"
+    rf"(?:[IVXLC]+|{_ORDINAL_ROTULO}(?:[ \t]+{_ORDINAL_ROTULO})?)"
+    r"(?:[ \t]+(?:BIS|Bis))?)\.[ \t]*")
+
+
+def _rotulo_sin_punto(texto: str) -> str:
+    lineas = texto.split("\n")
+    previa = ""
+    for k, ln in enumerate(lineas):
+        s = ln.strip()
+        if not s:
+            continue
+        m = _ROTULO_CON_PUNTO_RE.fullmatch(ln)
+        if m and (not previa or previa.endswith((".", ")", ":", ";"))):
+            lineas[k] = m.group(1)
+        previa = s
+    return "\n".join(lineas)
+
+
+# La sección con su nombre en el mismo renglón, tras dos puntos ('SECCION
+# PRIMERA: OCUPACION DE LA VIA PUBLICA', Ley de Hacienda Municipal): tan largo
+# no se leía como rótulo y quedaba al final del artículo anterior. Es el rótulo
+# y, en el renglón siguiente, su nombre. Solo en mayúsculas.
+_SECCION_CON_NOMBRE_RE = re.compile(
+    r"(?m)^([ \t]*SECCI[ÓO]N[ \t]+(?:PRIMER[OA]|SEGUND[OA]|TERCER[OA]|CUART[OA]|QUINT[OA]|SEXT[OA]|"
+    r"S[ÉE]PTIM[OA]|OCTAV[OA]|NOVEN[OA]|D[ÉE]CIM[OA]|[IVXLC]+|[ÚU]NICA)):[ \t]+"
+    r"(?=[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.]*$)")
+
+
+def _seccion_con_nombre(texto: str) -> str:
+    return _SECCION_CON_NOMBRE_RE.sub(r"\1\n", texto)
+
+
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
     return ley("oaxaca", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=_RUTA + prefijo, orden="unico", notas=NOTAS,
@@ -287,8 +334,10 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
                           Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO,
+                          Rasgo.ORDINAL_UNDECIMO_O_UNICO,
                           pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_abreviado,
-                                     _cita_de_encabezado, _se_deroga_partido),
+                                     _cita_de_encabezado, _se_deroga_partido,
+                                     _rotulo_sin_punto, _seccion_con_nombre),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes

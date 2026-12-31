@@ -249,6 +249,15 @@ class Rasgo(Enum):
     # Administrativa de Michoacán): es estructura, como 'Capítulo Décimo
     # Noveno', y no texto del artículo anterior.
     ORDINAL_VIGESIMO = "ordinal-vigesimo"
+    # Oaxaca: el rótulo con ordinal 'Undécimo' o 'Duodécimo' ('CAPÍTULO
+    # UNDÉCIMO' / 'DE LOS ORGANISMOS DE PARTICIPACIÓN SOCIAL…' / 'ARTÍCULO
+    # 52.', Ley de Ordenamiento Territorial) o el 'Título Único' en caja de
+    # título ('LIBRO CUARTO' / 'DE LA ADMINISTRACIÓN INTERNA…' / 'Título Único'
+    # / 'De su naturaleza…' / 'Artículo 47.', Ley Orgánica del Poder
+    # Judicial), y el ordinal en minúscula ('Título primero', bajo 'LIBRO
+    # OCTAVO'): es estructura, como 'CAPÍTULO DÉCIMO' o 'TÍTULO ÚNICO', y no
+    # el último párrafo del artículo anterior ni el nombre del encabezado.
+    ORDINAL_UNDECIMO_O_UNICO = "ordinal-undecimo-o-unico"
     # Un rótulo completo fuera del orden de la numeración, entre un artículo y
     # el que le sigue: 'ARTICULO 12.' entre el 10 y el 11 (Código Fiscal de
     # Michoacán, el PDF imprime 10, 12, 11, 13), 'Artículo 259 A.-' entre el
