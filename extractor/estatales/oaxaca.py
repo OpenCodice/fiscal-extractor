@@ -55,7 +55,12 @@ _FECHA_FINAL = (
     r"(?:,\s+recorri[ée]ndose\s[^()]*)?\.?$")
 _FIN_NOTA_RE = re.compile(r"(?i:publicad[oa]|peri[óo]dico|P\.\s?O\.)[^()]*" + _FECHA_FINAL)
 _NOTA_SUELTA = _SUJETO_NOTA + r"[^()]*?\bmediante\s+(?:el\s+)?(?i:decreto)\b[^()]*?" + _FECHA_FINAL[:-1]
-NOTAS = r"^(?:" + NOTAS_EN_LINEA + r"|" + _NOTA_SUELTA + r")$"
+# Tras el paréntesis que la cierra, algunas llevan un resto que el PDF dejó
+# pegado ('…de fecha 4 de diciembre del 2021)r.', '…2021)..', '…2021):',
+# Código Civil): sigue siendo la nota (ver `_resto_tras_nota`). No el punto solo
+# ni el '.' tras otro paréntesis, que ya se publican así.
+_RESTO_DE_NOTA = r"(?:\.\.|[a-z]\.|\)|:)"
+NOTAS = r"^(?:" + NOTAS_EN_LINEA + r"|" + _NOTA_SUELTA + r")(?:(?<=\))" + _RESTO_DE_NOTA + r")?$"
 # Renglones que puede ocupar una nota.
 _MAX_RENGLONES_NOTA = 4
 
@@ -220,6 +225,48 @@ _PUNTO_TRAS_NOTA_RE = re.compile(r"(?m)^([ \t]*\([^\n]*\))[ \t]*\n[ \t]*\.[ \t]*
 
 def _punto_tras_nota(paginas: list[str]) -> list[str]:
     return [_PUNTO_TRAS_NOTA_RE.sub(r"\1.", t) for t in paginas]
+
+
+# Los restos que el PDF deja pegados al paréntesis que cierra una nota, entre
+# ella y el artículo siguiente ('…de fecha 4 de diciembre del 2021)..',
+# '…2021)r.', '…2021):', '…2021))', Código Civil, artículos derogados 241, 512,
+# 638): al poner la nota en su renglón (`notas_en_linea`), el resto quedaba
+# como un párrafo suelto del artículo. Es parte del renglón de la nota y vuelve
+# a él. Solo uno o dos signos, o una minúscula con su punto, solos en su
+# renglón y con el rótulo de un artículo o de un encabezado justo debajo.
+_RESTO_TRAS_NOTA_RE = re.compile(
+    r"(?m)^([ \t]*\([^\n]*\))[ \t]*\n[ \t]*((?:[.:;,)]{1,2}|[a-z]\.))[ \t]*\n"
+    r"(?=[ \t]*(?:(?:ARTÍCULO|Artículo|ARTICULO)[ \t]+\d|(?:CAP[ÍI]TULO|T[ÍI]TULO|LIBRO|SECCI[ÓO]N)\b))")
+
+
+def _resto_tras_nota(texto: str) -> str:
+    return _RESTO_TRAS_NOTA_RE.sub(r"\1\2\n", texto)
+
+
+# La cita de un artículo que el renglón parte entre la palabra y su número
+# ('…en los mismos términos del Artículo' / '120. Además podrán excusarse…',
+# Código de Procedimientos Penales, artículo 123): con el número y su punto al
+# inicio del renglón parecía un numeral, y el párrafo se partía. Solo si el
+# renglón de arriba acaba en la palabra, tras otro texto.
+_CITA_DE_ARTICULO_PARTIDA_RE = re.compile(
+    r"(?m)^(.*\S[ \t]+(?:del|el|al|los|[Ll]os)[ \t]+(?:[Aa]rt[íi]culos?|ART[ÍI]CULOS?))[ \t]*\n[ \t]*(?=\d)")
+
+
+def _cita_de_articulo_partida(texto: str) -> str:
+    return _CITA_DE_ARTICULO_PARTIDA_RE.sub(r"\1 ", texto)
+
+
+# El rótulo sin la palabra 'Art.' ('61 BIS.- Las instituciones del sistema
+# público de salud…', '62 BIS.- El Ministerio Público resolverá…', Código de
+# Procedimientos Penales): sin leerlo, los dos artículos quedaban dentro del
+# 61. Solo el número con 'BIS'/'TER' y su '.-' al inicio de renglón, tras un
+# renglón que cierra con punto.
+_ROTULO_SIN_PALABRA_RE = re.compile(
+    r"(?m)(?<=\.\n)([ \t]*)(\d+[ \t]+(?:BIS|TER)\.-[ \t])")
+
+
+def _rotulo_sin_palabra(texto: str) -> str:
+    return _ROTULO_SIN_PALABRA_RE.sub(r"\1Artículo \2", texto)
 
 
 def _rotulo_abreviado(texto: str) -> str:
@@ -427,8 +474,9 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.NOMBRE_ENVUELTO_ANTES_DE_NOTA,
                           Rasgo.FRACCION_GUION_TRAS_CIERRE,
                           Rasgo.GUION_COMO_PUNTO_FINAL,
-                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_con_errata,
-                                     _rotulo_abreviado,
+                          pre_texto=(_nota_en_un_renglon, _resto_tras_nota, _rotulo_con_ele,
+                                     _rotulo_con_errata, _rotulo_abreviado, _rotulo_sin_palabra,
+                                     _cita_de_articulo_partida,
                                      _cita_de_encabezado, _se_deroga_partido,
                                      _rotulo_sin_punto, _seccion_con_nombre, _seccion_larga,
                                      _cero_como_o),
