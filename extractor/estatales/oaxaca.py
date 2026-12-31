@@ -410,6 +410,28 @@ def _cero_como_o(texto: str) -> str:
     return "\n".join(lineas)
 
 
+# La nota que cierra una división entera de la ley, sin paréntesis y tras el
+# último artículo, justo antes de los transitorios ('DEROGADO' / 'Totalidad del
+# Libro Octavo DEL TRIBUNAL ESPECIALIZADO, reformado mediante decreto número
+# 1367, aprobado el 3 de diciembre del 2015 y publicado en el Periódico Oficial
+# Extra del 31 de diciembre del 2015.', Ley Orgánica del Poder Judicial): anota
+# la estructura, como la nota de un encabezado, no al último artículo. Solo al
+# final del articulado y con la forma completa de una nota (decreto y fecha).
+_NOTA_FINAL_DE_DIVISION_RE = re.compile(
+    r"\n[ \t]*(Totalidad[ \t]+del?[ \t]+(?:Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)[ \t]"
+    r"[^\n]*(?:\n[^\n]+){0,3})\s*\Z")
+
+
+def _sin_nota_final_de_division(texto: str) -> str:
+    m = _NOTA_FINAL_DE_DIVISION_RE.search(texto)
+    if not m:
+        return texto
+    nota = " ".join(m.group(1).split())
+    if not (re.search(r"\bmediante\s+(?:el\s+)?(?i:decreto)\b", nota) and _FIN_NOTA_RE.search(nota)):
+        return texto
+    return texto[:m.start()] + "\n"
+
+
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
     return ley("oaxaca", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=_RUTA + prefijo, orden="unico", notas=NOTAS,
@@ -489,7 +511,7 @@ PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                                      _cita_de_articulo_partida,
                                      _cita_de_encabezado, _se_deroga_partido,
                                      _rotulo_sin_punto, _seccion_con_nombre, _seccion_larga,
-                                     _cero_como_o),
+                                     _cero_como_o, _sin_nota_final_de_division),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio, _punto_tras_nota))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes
