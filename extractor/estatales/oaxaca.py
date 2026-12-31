@@ -39,7 +39,11 @@ _SUJETO_NOTA = (
     r"\(?(?=[A-ZÁÉÍÓÚ])(?i:(?:(?:primer[ao]?|segund[oa]s?|tercer[ao]?|cuart[oa]|quint[oa]|[úu]ltim[oa])\s+)?"
     r"(?:art[íi]culos?|art\.|fracci[óo]n(?:es)?|p[áa]rrafos?|incisos?(?:\s+[a-z]\))?|numeral(?:es)?|"
     r"apartados?|cap[íi]tulos?|t[íi]tulos?|secci[óo]n(?:es)?|denominaci[óo]n|"
-    r"reforma\s+de\s+la\s+numeraci[óo]n|se\s+(?:adiciona|reforma|deroga)))(?=[\s,])")
+    r"reforma\s+de\s+la\s+numeraci[óo]n|se\s+(?:adiciona|reforma|deroga)|"
+    # o solo lo que hizo el decreto, bajo el nombre de un encabezado derogado
+    # ('De la sociedad legal. Se deroga.' / 'Derogado mediante decreto número
+    # 2831, … de fecha 4 de diciembre del 2021).', Código Civil)
+    r"derogad[oa]s?))(?=[\s,])")
 _INICIO_NOTA_RE = re.compile(
     _SUJETO_NOTA + r"[^()]{0,160}?\bmediante\s+(?:el\s+)?(?i:decreto)\b")
 # La nota acaba en la fecha de su publicación ('… publicado en el Periódico
@@ -168,6 +172,57 @@ def _rotulo_con_ele(texto: str) -> str:
     return _ROTULO_CON_ELE_RE.sub(r"\g<1>1", texto)
 
 
+# El rótulo abreviado con guion ('Art. 5o.- El Ministerio Público…', 'Art. 17
+# Bis.- Cuando…', 'Art. 23 Bis A.- En caso urgente…', Código de Procedimientos
+# Penales): sin leerlo como 'Artículo', casi todo el código quedaba dentro de
+# los dos artículos que el PDF sí rotula completos. Solo al inicio de renglón,
+# con número y el '.-' del rótulo: no una cita ('Art. 284 de este Código').
+_ROTULO_ART_ABREVIADO_RE = re.compile(
+    r"(?m)^([ \t]*)Art\.-?[ \t]*(?=\d+(?:o|º|°)?"
+    r"(?:[ \t]+(?:Bis|BIS|Ter|TER|Qu[aá]ter|QU[AÁ]TER)(?:[ \t]+[A-Z])?)?\.-)")
+
+
+# La letra tras el ordinal ('Art. 23 Bis A.-') se lee pegada con guion, como
+# 'Artículo 23 Bis-A.-': separada por un espacio, el rótulo no se reconocía.
+_LETRA_TRAS_ORDINAL_RE = re.compile(
+    r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO) \d+[ \t]+(?:Bis|BIS|Ter|TER|Qu[aá]ter|QU[AÁ]TER))[ \t]+([A-Z])(?=\.-)")
+
+
+# El rótulo con una coma de más antes del guion ('ARTÍCULO 439.,- En caso de
+# concurso…', Código Penal) o con un guion tras la abreviatura ('Art.- 390.-
+# Cuando la inspección…', Código de Procedimientos Penales): el mismo rótulo.
+_COMA_DEL_ROTULO_RE = re.compile(r"(?m)^([ \t]*(?:Artículo|ARTÍCULO|ARTICULO)[ \t]+\d+)\.,-(?=[ \t])")
+
+
+def _rotulo_abreviado(texto: str) -> str:
+    texto = _ROTULO_ART_ABREVIADO_RE.sub(r"\g<1>Artículo ", texto)
+    texto = _COMA_DEL_ROTULO_RE.sub(r"\1.-", texto)
+    return _LETRA_TRAS_ORDINAL_RE.sub(r"\1-\2", texto)
+
+
+# La cita de un encabezado que el renglón deja caer al siguiente ('…señalados
+# en el Título Tercero de este' / 'Libro Primero.', Código Penal, artículo 69):
+# con el punto parecía el rótulo de un Libro, y el texto que lo seguía se iba a
+# su nombre. Solo si el renglón de arriba acaba abierto, en 'de este' o 'del'.
+_CITA_DE_ENCABEZADO_RE = re.compile(
+    r"(?m)^(.*\S[ \t]+(?:de[ \t]+est[ea]|del))[ \t]*\n[ \t]*"
+    r"((?:Libro|T[íi]tulo|Cap[íi]tulo|Secci[óo]n)[ \t]+[A-ZÁÉÍÓÚ][a-záéíóú]+\.)[ \t]*$")
+
+
+def _cita_de_encabezado(texto: str) -> str:
+    return _CITA_DE_ENCABEZADO_RE.sub(r"\1 \2", texto)
+
+
+# El nombre de un encabezado derogado que envuelve justo antes de 'deroga.'
+# ('De las precauciones que deben adoptarse cuando la viuda quede embarazada. Se'
+# / 'deroga.', Código Civil): un solo renglón, como los que no envuelven.
+_SE_DEROGA_PARTIDO_RE = re.compile(r"(?m)^(.*\S\.[ \t]+Se)[ \t]*\n[ \t]*(deroga\.)[ \t]*$")
+
+
+def _se_deroga_partido(texto: str) -> str:
+    return _SE_DEROGA_PARTIDO_RE.sub(r"\1 \2", texto)
+
+
 def _oax(nombre: str, sigla: str, prefijo: str, **kw) -> object:
     return ley("oaxaca", nombre, sigla, medio=MEDIO, indice=_INDICE,
                patron=_RUTA + prefijo, orden="unico", notas=NOTAS,
@@ -231,7 +286,9 @@ FUERA_POR_DISENO: set[str] = set()
 PERFIL = ESTATAL_BASE.con(Rasgo.INCISO_DE_LETRA_TRAS_CIERRE,
                           Rasgo.NOMBRE_CON_PUNTO_ANTES_DE_ARTICULO_O_ENCABEZADO,
                           Rasgo.NOMBRE_CON_PUNTO_BAJO_SU_ROTULO,
-                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele),
+                          Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO,
+                          pre_texto=(_nota_en_un_renglon, _rotulo_con_ele, _rotulo_abreviado,
+                                     _cita_de_encabezado, _se_deroga_partido),
                           pre_paginas=(_sin_pie_de_decreto, _sin_pie_de_sitio))
 
 # Reparación autónoma (scripts/reparacion.py promover, 2026-12-30): estas leyes

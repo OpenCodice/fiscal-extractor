@@ -648,6 +648,8 @@ def limpiar_paginas(paginas: list[str], doc: Documento, formulas: bool = False) 
 
 
 _ROTULO_ART_RE = re.compile(r"(?:ART[ÍI]CULO|Art[íi]culo)\s+\d")
+# El nombre de un encabezado derogado: 'De las sucesiones. Se deroga.'
+_NOMBRE_DEROGADO_RE = re.compile(r"(.*[^.\s])\.\s+Se\s+deroga\.")
 # El rótulo de verdad ('Artículo 5.', 'Artículo 5 Bis.', 'Artículo 15 Ter'), no una
 # cita al inicio de renglón ('Artículo 169 de este Código.').
 _ROTULO_PROPIO_RE = re.compile(
@@ -2644,7 +2646,17 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
                         and not s.endswith("..") and nombre_suelto(s[:-1])
                         and not re.search(r"[.;:]\s", s)
                         and _es_encabezado(next((lineas[k].strip() for k in range(j - 1, i, -1)
-                                                 if lineas[k].strip()), "")))):
+                                                 if lineas[k].strip()), "")))
+                    # Oaxaca (`Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO`): el nombre de
+                    # un encabezado derogado, justo bajo su rótulo ('TITULO
+                    # PRIMERO' / 'Disposiciones preliminares. Se deroga.') o tras
+                    # la nota del nombre de arriba.
+                    or (lee(Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO)
+                        and (m_derogado := _NOMBRE_DEROGADO_RE.fullmatch(s)) is not None
+                        and nombre_suelto(m_derogado.group(1))
+                        and (lambda a: _es_encabezado(a) or es_nota_bloque(a))(
+                            next((lineas[k].strip() for k in range(j - 1, i, -1)
+                                  if lineas[k].strip()), "")))):
                 return False
             # Encabezados, notas y nombres entre corchetes no cuentan: un bloque
             # Libro/Título/Capítulo con sus notas de reforma e invalidez puede
@@ -2804,6 +2816,15 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             if estricto and len(partes) < MAX_LINEAS_NOMBRE and nombre_suelto(
                     stripped, continuacion=bool(partes)) and desemboca_en_articulo(i):
                 pendiente = (nivel, encabezado, partes + [stripped])
+                continue
+            # Oaxaca (`Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO`): el nombre derogado
+            # de un renglón, aunque sea largo ('CAPITULO I' / 'De los efectos de
+            # la patria potestad respecto de la persona de los hijos. Se
+            # deroga.'), con su nota y el artículo (o el bloque) debajo.
+            if (lee(Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO) and not partes
+                    and (m_derogado := _NOMBRE_DEROGADO_RE.fullmatch(stripped)) is not None
+                    and nombre_suelto(m_derogado.group(1)) and nota_y_articulo(i)):
+                pendiente = (nivel, encabezado, [stripped])
                 continue
             # Puebla (`Rasgo.NOMBRE_DEROGADO_DE_ENCABEZADO`): el encabezado derogado
             # lleva por nombre 'Sección derogada', sin fecha ('SECCIÓN QUINTA473' /
@@ -2979,6 +3000,19 @@ def parse_texto(clean_text: str, start: int = 1, *, huecos: bool = False,
             en_bloque = True
             continue
 
+        # Oaxaca (`Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO`): el epígrafe derogado
+        # tras la nota del capítulo, con su propia nota y el artículo debajo
+        # ('CAPITULO III' / 'Del contrato de matrimonio… Se deroga.' / nota /
+        # 'Disposiciones Generales. Se deroga.' / nota / 'Artículo 177.-').
+        if (lee(Rasgo.NOMBRE_DEROGADO_BAJO_SU_ROTULO) and actual is not None
+                and pendiente is None and es_nota_bloque(anterior)
+                and (m_derogado := _NOMBRE_DEROGADO_RE.fullmatch(stripped)) is not None
+                and nombre_suelto(m_derogado.group(1)) and nota_y_articulo(i)):
+            fijar("epigrafe", stripped)
+            if not en_bloque:
+                entra_bloque()
+                en_bloque = True
+            continue
         # Michoacán (`Rasgo.NOMBRE_TRAS_NOTA_DE_DEROGACION`): el nombre en
         # MAYÚSCULAS de una sección derogada sin su rótulo ('(DEROGADA CON LOS
         # ARTÍCULOS QUE LA INTEGRAN, P.O. 16 DE' / 'NOVIEMBRE DE 2012)' / 'DEL

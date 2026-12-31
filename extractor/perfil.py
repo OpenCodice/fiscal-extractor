@@ -264,6 +264,13 @@ class Rasgo(Enum):
     # Municipal): es estructura, como el nombre sin punto, y el bloque entero
     # desemboca en el artículo.
     NOMBRE_CON_PUNTO_BAJO_SU_ROTULO = "nombre-con-punto-bajo-su-rotulo"
+    # Oaxaca: el nombre de un encabezado derogado, justo bajo su rótulo y con
+    # su nota debajo, dentro del bloque de varios encabezados que desemboca en
+    # el artículo ('LIBRO TERCERO' / 'De las sucesiones. Se deroga.' / nota /
+    # 'TITULO PRIMERO' / 'Disposiciones preliminares. Se deroga.' / nota /
+    # 'Artículo 1184.- Se deroga.', Código Civil): es estructura, no texto del
+    # artículo anterior.
+    NOMBRE_DEROGADO_BAJO_SU_ROTULO = "nombre-derogado-bajo-su-rotulo"
 
 
 @dataclass(frozen=True)
